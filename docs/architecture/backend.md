@@ -2449,6 +2449,9 @@ the page shows it as chips, every search prints one `[search]` line.
   the screener (a loss over negative equity is a "high" ROE on Yahoo).
   **After any prompt, rule or model change run `scripts/eval_search.py`** (22
   live cases, the user's NVIDIA key via env; all must pass).
+  `scripts/eval_search_results.py` scores the companies that come back (20
+  questions with an answer key; figures are checked against Yahoo at run time),
+  and `scripts/eval_agent_model.py` whether a model can call tools in a loop.
   **The AI step is a hedged request** (`search._hedged_call`, 2026-10-22):
   the careful model (nemotron-3-ultra, 3–33 s) and the fast one (the News
   read's chain head, lightning-30b, ~2 s) are asked at once; the careful

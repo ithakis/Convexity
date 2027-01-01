@@ -99,7 +99,7 @@
 │   ├── architecture/             ← The deep sections of these notes (see the map in CLAUDE.md)
 │   ├── METRICS_AUDIT.md          ← The 2026-09-29 finance-math audit that tests/test_finance_math.py pins
 │   └── ml_sentiment_design.md / ml_sentiment_lit_review.md ← The Market read's design record and literature review
-├── scripts/                      ← Dev scripts (smoke_test_server.py, benchmark_news_read.py, eval_import.py, eval_search.py, seed_demo_book.py, …)
+├── scripts/                      ← Dev scripts (smoke_test_server.py, benchmark_news_read.py, eval_import.py, eval_search.py, eval_search_results.py, eval_agent_model.py, seed_demo_book.py, …)
 ├── ml/                           ← FNSPID training pipeline for the Market read — docs/ml_sentiment_design.md
 ├── pyproject.toml                ← THE dependency manifest + entry points (`convexity`, `convexity-app`) — §3, §4
 ├── uv.lock                       ← uv lockfile solved from pyproject.toml (CI installs exactly this) — §13
