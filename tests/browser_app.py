@@ -142,7 +142,8 @@ def _scripted_agent() -> None:
     def ask(messages, *_):
         name, args = turns[sum(m["role"] == "assistant" for m in messages)]
         call = SimpleNamespace(name=name, arguments=json.dumps(args))
-        return SimpleNamespace(content="", tool_calls=[SimpleNamespace(id="1", function=call)])
+        msg = SimpleNamespace(content="", tool_calls=[SimpleNamespace(id="1", function=call)])
+        return msg, agent.MODEL
 
     search.ai_available = lambda: True
     agent._ask = ask

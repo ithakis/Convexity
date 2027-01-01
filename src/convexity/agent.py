@@ -36,9 +36,15 @@ from convexity import company_text, search
 from convexity import symbol_db as sdb
 from convexity.helpers import Cancelled, _load_local_secret
 
-MODEL = search._CAREFUL_MODEL  # the fast model picked wrong answers in scripts/eval_agent_model.py
-MAX_STEPS = 9
-WRAP_UP_S = 45.0  # from here on the model may only answer
+MODEL = search._CAREFUL_MODEL
+# The free service refuses the large model for a minute at a time (44 refusals
+# over 7 questions, 2027-01-01). After two in one turn the small model takes that
+# turn. It misjudged answers in scripts/eval_agent_model.py, so it never goes
+# first, and the page says when it gave the answer.
+BACKUP = "nvidia/nemotron-3.5-lightning-30b-a3b"
+_TRIES = (MODEL, MODEL, BACKUP, MODEL, BACKUP)
+MAX_STEPS = 6  # every turn is one more call the service can refuse
+WRAP_UP_S = 35.0  # from here on the model may only answer
 DEADLINE_S = 75.0
 _CALL_TIMEOUT_S = 25.0
 _DRY = 3  # tool rounds in a row that found nothing, before it is told to stop
@@ -121,7 +127,7 @@ TOOLS = [
     _SUBMIT,
 ]  # fmt: skip
 
-_SYSTEM = """You find listed companies for an investor, anywhere in the world. Work in few steps:
+_SYSTEM = """You find listed companies for an investor, anywhere in the world. You have at most 5 turns, and one turn can call several tools at once:
 1. Cast a wide net. For what companies make or do, call search_descriptions and search_web together. For figures or whole industries, call screen. Names you already know are good leads: pass them to find_tickers.
 2. Call company_facts for candidates only when the request depends on facts you have not seen (who runs it, what it really sells). Figure limits in must_have are checked for you, so do not look them up.
 3. Call submit_answer. Aim for 5 to 15 companies when that many fit. Include the obvious large names and the smaller specialists, from every region the request allows.
@@ -277,13 +283,14 @@ def _web(query: str) -> list[dict]:
 
 def _ask(messages: list, tools: list, cancel, stop_at: float, w: _Work):
     """One turn of the model. The free service refuses calls that come too
-    fast (429) and is sometimes overloaded (5xx), so it waits and asks again."""
+    fast (429) and is sometimes overloaded (5xx), so it asks again,
+    the small model included. Returns (message, the model that wrote it)."""
     from convexity import news_sentiment as ns
 
     client = ns._get_client()
     if client is None:
         return None
-    for attempt in range(5):
+    for attempt, model in enumerate(_TRIES):
         if cancel is not None and cancel.is_set():
             raise Cancelled("search stopped")
         ns._NV_LIMITER.acquire(cancel=cancel)
@@ -292,17 +299,19 @@ def _ask(messages: list, tools: list, cancel, stop_at: float, w: _Work):
             return None
         try:
             r = client.chat.completions.create(
-                model=MODEL, messages=messages, tools=tools, tool_choice="auto", temperature=0.1,
+                model=model, messages=messages, tools=tools, tool_choice="auto", temperature=0.1,
                 max_tokens=3000, timeout=min(left, _CALL_TIMEOUT_S),
                 extra_body={"chat_template_kwargs": {"enable_thinking": False}})  # fmt: skip
-            return r.choices[0].message
+            return r.choices[0].message, model
         except Exception as e:
             code = ns._http_status(e)
             print(f"[agent] model call failed: {type(e).__name__} {code or ''}", flush=True)
             if code in (400, 401, 403, 404, 410):
                 return None
             if code == 429:
-                w.say("The free AI service is busy, waiting a moment", w.part)
+                w.say("The free AI service is busy, trying again", w.part)
+                if attempt == 1:
+                    continue  # the next one is another model: no reason to wait
             time.sleep(min(1.5 * 2**attempt, max(0.0, stop_at - time.time())))
     return None
 
@@ -336,9 +345,10 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
         if time.time() < _web_off_until:
             closed.add("search_web")
         tools = [t for t in TOOLS if t["function"]["name"] not in closed]
-        msg = _ask(messages, [_SUBMIT] if last else tools, cancel, stop_at, w)
-        if msg is None:
+        reply = _ask(messages, [_SUBMIT] if last else tools, cancel, stop_at, w)
+        if reply is None:
             return None
+        msg, model = reply
         calls = [(c.id, c.function.name, c.function.arguments) for c in msg.tool_calls or []]
         turn: dict = {"role": "assistant", "content": msg.content or ""}
         if calls:
@@ -353,7 +363,12 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
         parsed = [(i, n, _arguments(a)) for i, n, a in calls]
         answer = next((a for _, n, a in parsed if n == "submit_answer" and a is not None), None)
         if answer is not None:
-            return _settle(answer, w)
+            got = _settle(answer, w)
+            if model == BACKUP:
+                got["notes"].append(
+                    "The main AI was busy, so a smaller one chose these. Check them more closely."
+                )
+            return got
         with ThreadPoolExecutor(4) as pool:
             results = list(pool.map(lambda c: _run_tool(c[1], c[2], w), parsed))
         dry = 0 if any(r and not isinstance(r, str) for r in results) else dry + 1

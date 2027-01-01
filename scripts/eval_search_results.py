@@ -14,8 +14,8 @@ CONVEXITY_HOME with the symbol pack installed:
     CONVEXITY_HOME=<temp home> NVIDIA_API_KEY=... uv run python scripts/eval_search_results.py [--agent] [words in a question | words in another]
 
 With --agent the search agent (agent.py) answers instead of the plain search,
-with a pause between questions: NVIDIA's free service began to refuse calls
-after about eight in a row, which no person searching would reach.
+with a pause between questions, as a person would leave. NVIDIA's free service
+still refuses some calls; the log lines show how many.
 """
 
 import sys

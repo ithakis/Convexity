@@ -2462,7 +2462,9 @@ the page shows it as chips, every search prints one `[search]` line.
   POST `{q, ask: true, id}` streams `{type: "step", part, text, s}` lines, then
   a `result` in the shape of `run`; `{finish: id}` makes it answer with what it
   has, and closing the connection drops it. Nemotron Ultra picks tools in a
-  loop (descriptions, web, screener, names, facts), at most 9 steps and 75 s.
+  loop (descriptions, web, screener, names, facts), at most 6 steps and 75 s.
+  NVIDIA refuses that model often (429), so after two failures in a turn the
+  small model takes the turn, and a note says so if it gave the answer.
   The checks are code (`_settle`): a company needs a tool result behind it, its
   ticker must belong to its name, and an unknown figure is not a pass. When the
   agent gives up, the plain search answers and says so. Web search is Tavily:
