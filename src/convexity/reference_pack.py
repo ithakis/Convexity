@@ -55,6 +55,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from convexity import paths
+from convexity.helpers import env_off
 
 SCHEMA_VERSION = 1
 MANIFEST = "manifest.json"
@@ -338,12 +339,7 @@ def _settings_file() -> Path:
 
 
 def env_disabled() -> bool:
-    return os.environ.get("CONVEXITY_REFERENCE_PACK", "").strip().lower() in (
-        "0",
-        "false",
-        "no",
-        "off",
-    )
+    return env_off("CONVEXITY_REFERENCE_PACK")
 
 
 def enabled() -> bool:
@@ -352,18 +348,15 @@ def enabled() -> bool:
     own history and the training anchor."""
     if env_disabled():
         return False
-    try:
-        return json.loads(_settings_file().read_text("utf-8")).get("enabled", True) is not False
-    except (OSError, ValueError, AttributeError):
-        return True
+    from convexity.persistence import _read_json
+
+    return _read_json(_settings_file()).get("enabled", True) is not False
 
 
 def set_enabled(on: bool) -> dict:
-    f = _settings_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps({"enabled": bool(on)}) + "\n", encoding="utf-8")
-    os.replace(tmp, f)
+    from convexity.persistence import _atomic_write
+
+    _atomic_write(_settings_file(), json.dumps({"enabled": bool(on)}) + "\n")
     _log(f"download {'enabled' if on else 'disabled'} in Settings")
     if on:
         start()

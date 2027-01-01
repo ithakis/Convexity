@@ -27,7 +27,7 @@ from scipy import optimize, special
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from convexity.long_run import (  # noqa: E402
+from convexity.long_run import (
     MIN_FALL,
     RECOVERY_VOL_REF,
     VOL_DAYS,
@@ -207,7 +207,7 @@ def log_score(h, j, ls, mu, phi):
     return float(ig_logsf(x, mu, phi)[0])
 
 
-def score(H, n0, c_on=True):
+def score(H, n0):
     """Log score of each fall from the other tickers' fit and its own earlier falls."""
     perm = np.random.default_rng(1).permutation(len(H))
     v = []

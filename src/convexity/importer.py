@@ -43,7 +43,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from convexity import books
-from convexity.helpers import Cancelled, Deadline, major_ccy
+from convexity.helpers import Cancelled, Deadline, finite_num, major_ccy
 from convexity.investments import BookError
 
 VISION_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
@@ -793,10 +793,6 @@ def _stem(name: str | None) -> str:
 # ------------------------------------------------------------------ build
 
 
-def _num(v) -> float | None:
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v == v else None
-
-
 def _iso(d: str) -> str:
     try:
         x = date.fromisoformat((d or "").strip()[:10])
@@ -823,8 +819,16 @@ def _review_item(i: int, it: dict, base: str, aliases: dict | None = None) -> di
     pence = minor is not None
     ccy = minor or (ccy_raw if re.fullmatch(r"[A-Z]{3}", ccy_raw) else None)
     unit = 0.01 if pence else 1.0
-    qty, price, fee = _num(it.get("qty")), _num(it.get("price")), _num(it.get("fee"))
-    total, tax, ratio = _num(it.get("total")), _num(it.get("tax")), _num(it.get("ratio"))
+    qty, price, fee = (
+        finite_num(it.get("qty")),
+        finite_num(it.get("price")),
+        finite_num(it.get("fee")),
+    )
+    total, tax, ratio = (
+        finite_num(it.get("total")),
+        finite_num(it.get("tax")),
+        finite_num(it.get("ratio")),
+    )
     row = {"i": i, "type": t, "date": _iso(it.get("date") or ""), "symbol": None, "name": it.get("name") or "",
            "exchange": None, "qty": None, "price": None, "ccy": ccy, "amount": None, "fee": None,
            "tax": None, "ratio": None, "source": (it.get("source") or "")[:60], "guessed": [],
@@ -906,7 +910,7 @@ def _review_item(i: int, it: dict, base: str, aliases: dict | None = None) -> di
                 )
                 row["fix"] = {"price": implied}
     elif t in ("dividend", "deposit", "withdrawal", "fee"):
-        amt = _num(it.get("total")) if _num(it.get("total")) is not None else None
+        amt = finite_num(it.get("total"))
         amt = (
             amt if amt is not None else (qty * price if t == "dividend" and qty and price else None)
         )
@@ -1053,7 +1057,11 @@ def read(
         if not isinstance(out, dict):
             raise ImportRefused("The reading step didn't answer. Try again in a minute.", 503)
         for x in out.get("items") or []:
-            if isinstance(x, dict) and x.get("type") == "holding" and _num(x.get("qty")) is None:
+            if (
+                isinstance(x, dict)
+                and x.get("type") == "holding"
+                and finite_num(x.get("qty")) is None
+            ):
                 # A "holding" with no share count is a line the model
                 # over-read (a portfolio total, an account number): never
                 # bookable, so it goes to the left-out list, not the review.

@@ -7,12 +7,12 @@ intraday data looks identical to a transient outage.
 
 Also fetcher.fetch_events: the E and D flags."""
 
-import pandas as pd  # noqa: E402
+import pandas as pd
 import pytest
 
 from convexity import (
-    cache,  # noqa: E402
-    fetcher,  # noqa: E402
+    cache,
+    fetcher,
 )
 
 

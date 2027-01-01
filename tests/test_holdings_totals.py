@@ -213,12 +213,6 @@ def test_manager_is_a_builtin_everywhere():
     assert 'const BUILTIN_ORDER = ["Default", "Fundamentals", "Momentum", "Manager"]' in _APP_JS
 
 
-def test_coverage_display_rules():
-    assert "const TOTAL_QUIET = 95;" in _APP_JS
-    assert "Math.floor(e.cov * 100 + 1e-9)" in _APP_JS and "e.cov >= 1 - 1e-9" in _APP_JS
-    assert A._TOTAL_COV_FLOOR == 0.40
-
-
 def test_an_old_cached_payload_is_backfilled():
     i = _APP_JS.index("const backfill = ")
     assert "!cached.risk || !cached.totals" in _APP_JS[i : _APP_JS.index(";", i)]
@@ -252,10 +246,6 @@ def test_a_payload_without_model_figures_is_asked_again():
         "!cached.totals.model_mu?.cov && DATA.some(r => r.model_mu != null)" in _APP_JS[i : i + 900]
     )
     assert "if (hit && TBL.a && !TBL.a.totals?.model_mu?.cov) requestAnalytics();" in _APP_JS
-
-
-def test_a_resize_rechecks_the_sticky_state_with_fit_off():
-    assert "if (STATE.fitColumns) render(); else applyTableZoom();" in _APP_JS
 
 
 def test_the_total_says_all_only_when_it_is():

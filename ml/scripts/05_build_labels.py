@@ -48,7 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from ml import config  # noqa: E402
+from ml import config
 
 LABELED_PRE_PARQUET = config.PARQUET_DIR / "labeled_pre.parquet"
 SYMBOL_BATCH = 300

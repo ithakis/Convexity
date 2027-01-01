@@ -390,7 +390,7 @@ def fr_market(monkeypatch):
     monkeypatch.setattr(
         frontier, "_bulk_close", lambda syms, period, **k: closes[[s for s in syms if s in closes]]
     )
-    monkeypatch.setattr(frontier, "_analyst_views", lambda active, by_sym, rf: ({}, {}, {}))
+    monkeypatch.setattr(frontier, "_analyst_views", lambda active, by_sym: ({}, {}, {}))
     return closes
 
 

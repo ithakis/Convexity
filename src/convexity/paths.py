@@ -50,10 +50,6 @@ def data_dir() -> Path:
     return base / APP_NAME.lower()
 
 
-def is_overridden() -> bool:
-    return bool(os.environ.get(HOME_ENV, "").strip())
-
-
 def state_dir() -> Path:
     return data_dir() / "state"
 
