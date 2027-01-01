@@ -708,3 +708,42 @@ def test_an_isin_asks_yahoo_search(more, monkeypatch):
     out = _list("US0378331005, NVDA, IE00B5BMR087")
     assert [c["ticker"] for c in out["results"]] == ["AAPL", "NVDA"]
     assert out["warnings"] == ["Not found: IE00B5BMR087."]
+
+
+# ------------------------------------------------------- names at once
+def test_typing_finds_names_without_yahoo_or_the_ai(monkeypatch):
+    def network(*a, **k):
+        raise AssertionError("typing must stay on this computer")
+
+    monkeypatch.setattr(s, "_info", network)
+    monkeypatch.setattr(s, "parse_llm", network)
+    monkeypatch.setattr(s.sdb, "yahoo_lookup", network)
+    monkeypatch.setattr(ns, "NVIDIA_API_KEY", "k")
+    out = s.suggest("microsoft")
+    assert out["mode"] == "name" and out["results"][0]["ticker"] == "MSFT"
+    assert s.suggest("tech with D/E < 0.8") == {"mode": "screen", "results": []}
+    assert s.suggest("AAPL, MSFT, NVDA")["mode"] == "list"
+    assert s.suggest("companies whose founder is still in charge") == {"mode": "ask", "results": []}
+    assert s.suggest("")["results"] == []
+
+
+def test_figures_can_come_after_the_names(yahoo):
+    yahoo["info"] = {"MSFT": {"52WeekChange": 0.1, "debtToEquity": 30.0}}
+    first = s.search("microsoft", figures=False)
+    assert first["results"][0]["ticker"] == "MSFT" and first["results"][0]["values"] == {}
+    q = {**first["query"], "filters": [{"field": "de", "op": "lt", "value": 1}]}
+    got = s.fill(q, ["MSFT", "NOT-A-TICKER", 5])["values"]
+    assert list(got) == ["MSFT"] and got["MSFT"]["de"] == 0.3
+    assert got["MSFT"]["perf_52w"] is not None
+
+
+def test_a_failed_figure_lookup_is_asked_again(monkeypatch):
+    import yfinance as yf
+
+    def down(t):
+        raise OSError("offline")
+
+    monkeypatch.setattr(yf, "Ticker", down)
+    assert s._info("MSFT") == {}
+    monkeypatch.setattr(yf, "Ticker", lambda t: type("T", (), {"info": {"debtToEquity": 30.0}}))
+    assert s._info("MSFT") == {"debtToEquity": 30.0}

@@ -1769,17 +1769,29 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/search":
             # Company search (search.py): {q} free text, or {query} an edited
             # chip set (validated, never sent to the LLM), plus {offset}.
+            # {typing} asks only for local matches, {figures: false} leaves the
+            # card figures out, and {query, fill: [tickers]} fetches them.
             from convexity import search
 
             try:
                 payload = self._read_json()
                 query = payload.get("query")
-                out = search.search(
+                text, query = (
                     str(payload.get("q") or ""),
                     query if isinstance(query, dict) else None,
-                    int(payload.get("offset") or 0),
-                    int(payload.get("limit") or 5),
                 )
+                if payload.get("typing"):
+                    out = search.suggest(text)
+                elif isinstance(payload.get("fill"), list):
+                    out = search.fill(query or {}, payload["fill"])
+                else:
+                    out = search.search(
+                        text,
+                        query,
+                        int(payload.get("offset") or 0),
+                        int(payload.get("limit") or 5),
+                        payload.get("figures") is not False,
+                    )
             except (TypeError, ValueError) as exc:
                 self._send_json(400, {"error": str(exc)})
                 return

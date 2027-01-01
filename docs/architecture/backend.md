@@ -2452,6 +2452,12 @@ the page shows it as chips, every search prints one `[search]` line.
   `scripts/eval_search_results.py` scores the companies that come back (20
   questions with an answer key; figures are checked against Yahoo at run time),
   and `scripts/eval_agent_model.py` whether a model can call tools in a loop.
+  **Names first, figures after** (2027-01-01): matching a name is local and
+  takes well under a second, but the card figures wait on Yahoo `.info` (14 to
+  16 s for a page, twice, on the owner's Mac). `search.suggest` ({typing: true})
+  answers while the user types and never leaves the computer, `{figures: false}`
+  returns the results without figures, and `{query, fill: [tickers]}` fetches
+  them. `_plan` is the one place that decides whether a text needs the AI.
   **The AI step is a hedged request** (`search._hedged_call`, 2026-10-22):
   the careful model (nemotron-3-ultra, 3–33 s) and the fast one (the News
   read's chain head, lightning-30b, ~2 s) are asked at once; the careful
