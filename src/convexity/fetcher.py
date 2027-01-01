@@ -972,6 +972,9 @@ def _keep_last_good(row: dict, prices: dict) -> dict:
     if hit:
         prior, at = hit
         print(f"[quotes] {sym}: {row['error']}; kept the row saved {at[:16]}")
+        was = _safe_num(prior.get("price"))
+        if part and was and abs(part["price"] / was - 1.0) > _SPLIT_LIKE:
+            part = None  # maybe a split: a new price on the old share count is wrong
         kept = _at_price(prior, {**prior, **part}) if part else prior
         return {**kept, "kept_from": prior.get("kept_from") or at}
     if part:
@@ -985,8 +988,8 @@ def _keep_last_good(row: dict, prices: dict) -> dict:
 def stream_quotes(entries, *, workers: int = 5, cancel=None, resolve: bool = True):
     """Yield the NDJSON message bodies /api/quotes-stream has always written:
     ``{"type":"start", total, symbols}``, then one ``{"type":"row", row, done,
-    total}`` per symbol as it lands, then ``{"type":"done", total}``. Since
-    1.39 one ``{"type":"prices", rows}`` comes as soon as it is ready, usually
+    total}`` per symbol as it lands, then ``{"type":"done", total}``. One
+    ``{"type":"prices", rows}`` comes as soon as it is ready, usually
     first: the price fields of every symbol from a single download. A symbol
     Yahoo refuses comes as its last good row (`_keep_last_good`).
 

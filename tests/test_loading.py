@@ -316,3 +316,13 @@ def test_a_price_missed_in_the_quick_download_is_asked_for_again(fake):
     assert set(fetcher.quick_prices(SYMS)) == set(SYMS) - {"NVDA"}
     fake.fail = set()
     assert "NVDA" in analytics._bulk_close(SYMS, "2y").columns
+
+
+def test_a_kept_row_never_mixes_a_split_price_with_the_old_share_count():
+    saved = {"symbol": "AAPL", "price": 400.0, "market_cap": 1e12}
+    persistence.save_view("Tech", "AAPL", [saved])
+    refused = {"symbol": "AAPL", "error": "429"}
+    split = fetcher._keep_last_good(refused, {"AAPL": {"price": 100.0}})
+    assert (split["price"], split["market_cap"]) == (400.0, 1e12) and split["kept_from"]
+    moved = fetcher._keep_last_good(refused, {"AAPL": {"price": 440.0}})
+    assert moved["market_cap"] == pytest.approx(1.1e12)
