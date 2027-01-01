@@ -74,10 +74,11 @@ def test_an_unknown_figure_is_not_a_pass(monkeypatch):
     assert got["cards"] == [] and "figure unknown" in got["notes"][0]
 
 
-def test_a_company_no_tool_returned_is_left_out(monkeypatch):
-    script(monkeypatch, [LOOK], [answer(("AAPL", "Apple"), ("MSFT", "Microsoft"))])
+def test_a_company_no_tool_returned_says_so_and_a_made_up_one_is_left_out(monkeypatch):
+    script(monkeypatch, [LOOK], [answer(("AAPL", "Apple"), ("ZZZQ", "Zzyzx Robotics"))])
     got = agent.find("anything")
-    assert [c["ticker"] for c in got["cards"]] == ["MSFT"] and "Apple" in got["notes"][0]
+    assert [(c["ticker"], c["source"]) for c in got["cards"]] == [("AAPL", agent._OWN)]
+    assert "Zzyzx Robotics" in got["notes"][0]
 
 
 def test_the_name_wins_over_a_ticker_of_another_company(monkeypatch):

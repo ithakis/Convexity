@@ -2465,11 +2465,10 @@ the page shows it as chips, every search prints one `[search]` line.
   loop (descriptions, web, screener, names, facts), at most 6 steps and 75 s.
   NVIDIA refuses that model often (429), so after two failures in a turn the
   small model takes the turn, and a note says so if it gave the answer.
-  The checks are code (`_settle`): a company needs a tool result behind it, its
-  ticker must belong to its name, an unknown figure is not a pass, and
-  `_limits` drops figure limits the request never mentions and adds stated ones
-  the model forgot. When the
-  agent gives up, the plain search answers and says so. Web search is Tavily:
+  The checks are code (`_settle`): a company must be a real listing whose
+  ticker belongs to its name (its card says where it came from), an unknown
+  figure is not a pass, and `_limits` drops figure limits the request never
+  mentions and adds stated ones the model forgot. When the agent gives up, the plain search answers and says so. Web search is Tavily:
   its keyless mode refused 21 of 30 calls in a run of the 20 questions, so a
   free key (Settings, `TAVILY_API_KEY`) is worth having, and a refusal takes
   the tool away for ten minutes. After a change to its
