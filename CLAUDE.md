@@ -69,7 +69,7 @@ uv run ruff check . && uv run ruff format .        # both block in CI
   Finnhub or NVIDIA NIM is checked live, in a few small calls, with the keys
   passed as environment variables and never printed
   ([running.md](docs/architecture/running.md)). A server with real keys spends
-  quota by itself after 5 minutes unless `CONVEXITY_LONGRUN=0`.
+  quota by itself within minutes unless `CONVEXITY_LONGRUN=0`.
 - There is no autoreload: restart the server after any Python change.
 - Run `uv lock` after editing `pyproject.toml`.
 - On the owner's Mac `.venv` is a symlink to `.venv.nosync`, because iCloud

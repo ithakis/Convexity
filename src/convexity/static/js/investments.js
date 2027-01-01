@@ -781,6 +781,7 @@ async function notifyPoll() {
   let d;
   try { d = await (await fetch("/api/notifications?since=" + (NOTIFY.seq ?? 0))).json(); } catch (e) { return; }
   NOTIFY.native = !!d.native;
+  autoSeen(d.auto);
   const first = NOTIFY.seq === null;
   NOTIFY.seq = d.seq;
   if (first || !d.items?.length) return;  // no backlog of toasts on opening the page

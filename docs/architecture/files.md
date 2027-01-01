@@ -55,6 +55,7 @@
 │   ├── ledger.py                ← My Investments ledger engine: pure replay (average cost, implied deposits, splits), TWR/MWR
 │   ├── long_run.py              ← My Investments' monthly long view: max-history recoveries + 3-year covariance, a background job, read by the page as algebra
 │   ├── news_watch.py            ← Reads the held shares' news by itself once reads are 3 days old: a hidden background job, one share at a time
+│   ├── auto_refresh.py          ← Automatic updates: everything once a day when the app is left alone, prices while markets are open — §17
 │   ├── event_study.py           ← Past events (P6): big moves, the Market Reaction, outcomes, the headline "why" (NIM), the events job, GET /api/investments/events
 │   ├── attention.py             ← My Investments' Attention rail: X-ray rules, events cache, dismiss/unread (Phase 7)
 │   ├── notify.py                ← My Investments notifications (Phase 9): a background job, dedup via attention.py, quiet hours, outbox, weekly recap
@@ -140,6 +141,7 @@ overrides it):
 │   ├── splits.json             ← Yahoo's last good split list per ticker (a cache, market data only; investments.market_splits)
 │   ├── proxies.json            ← found stand-in listings per young listing, a week (market data only; analytics._proxy_candidates)
 │   ├── attention.json          ← the Attention rail's thresholds, dismissed and seen items (preferences; malformed = defaults)
+│   ├── auto_refresh.json       ← what today's automatic update has done, and when the last full one finished
 │   ├── events.json             ← held shares' next earnings / ex-dividend dates from Yahoo (a cache, market data only)
 │   ├── betas.json              ← the app's beta per symbol and window, recomputed daily (capm.py; a cache, market data only)
 │   ├── policy_rates.json       ← central-bank policy rates from the BIS, refreshed daily: rf for currencies without a CME future (options_density.py; market data only)

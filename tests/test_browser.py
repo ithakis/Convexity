@@ -189,6 +189,14 @@ def test_the_book_can_be_copied_into_a_what_if(page):
     see(page, "#tbl tbody tr", "NVDA")
 
 
+def test_an_automatic_update_shows_by_itself(portfolio, page):
+    page.evaluate("""() => {
+        DATA[0].price = 1; VIEWS[STATE.activeView].prices_at = "earlier"; AUTO.seq = 1;
+        return autoSeen({seq: 2});
+    }""")
+    assert page.evaluate("DATA[0].price") != 1
+
+
 def test_customize_columns_opens(portfolio, page):
     page.click("#cv-customize")
     see(page, "#cv-modal", "Market Cap")
