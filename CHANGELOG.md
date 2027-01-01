@@ -15,6 +15,7 @@ launch); until then they have no tags or GitHub Releases of their own.
 - **A Refresh never empties the table, and never loses a company.** Rows stay until their new data arrives, and prices come first, all together. If Yahoo refuses a company, its last data stays, with a note; before, the row turned into an error and was saved that way. Companies left like that are repaired the next time you open the portfolio.
 - **Prices are kept on your computer** (`prices.sqlite` in the data folder), so a launch fetches what is new instead of years of history. With no connection, a portfolio still opens with its figures and says how old the prices are.
 - Fewer requests to Yahoo: downloads no longer break the company-data calls running beside them.
+- Controls, table headers and labels are aligned and evenly sized on every screen; quiet hours in Settings are no longer cut off.
 - Code cleanup: unused code, styles and tests removed, with no change to how the app looks or works.
 
 ## 1.38.0 — 2026-11-26

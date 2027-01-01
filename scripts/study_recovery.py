@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recompute the time-to-recover constants in long_run.py and app.js's
+"""Recompute the time-to-recover constants in long_run.py and the page's
 INV_REC_DEPTH from public tickers only (docs/recovery_research.md).
 
     uv run python scripts/study_recovery.py [--cache closes.json]

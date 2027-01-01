@@ -3,23 +3,22 @@
 There is no JS test runner in this repo. A check belongs here only when it
 ties two places together (a page constant and the server's, a token and every
 theme) or guards something costly to break: the owner's API quota, links that
-must leave the app, a save that must be all or nothing. One line of app.js
+must leave the app, a save that must be all or nothing. One line of the script
 quoted back at itself, or the wording of a label, does not.
 """
 
 import re
-from pathlib import Path
 
 from convexity import event_study as es
 from convexity import filings
+from tests._frontend import APP_JS as _APP_JS
+from tests._frontend import JS_FILES, STATIC
 
-_STATIC = Path(__file__).resolve().parent.parent / "src" / "convexity" / "static"
-_APP_JS = (_STATIC / "app.js").read_text(encoding="utf-8")
-_CSS = (_STATIC / "style.css").read_text(encoding="utf-8")
+_CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 
 def _fn(name: str) -> str:
-    """The source of one top-level function of app.js."""
+    """The source of one top-level function of the page."""
     i = _APP_JS.index(f"function {name}(")
     return _APP_JS[i : _APP_JS.index("\n}\n", i)]
 
@@ -128,3 +127,11 @@ def test_the_news_view_reads_only_when_asked_and_keeps_the_mirror_entries():
     assert "bookEntries()" in _APP_JS[start : start + 200]
     start = _APP_JS.index("function invFullOpen")
     assert "invNewsRead" not in _APP_JS[start : start + 900]
+
+
+def test_the_page_loads_every_script_file_and_boots_last():
+    """The files share one scope, so a file left out of index.html, or work
+    started before the last one has loaded, breaks the page only sometimes."""
+    on_disk = {f"js/{p.name}" for p in (STATIC / "js").iterdir()}
+    assert sorted(JS_FILES) == sorted(on_disk)
+    assert JS_FILES[-1] == "js/boot.js"

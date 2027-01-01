@@ -7,7 +7,6 @@ export. Synthetic tickers only, no network."""
 import ast
 import inspect
 import re
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -16,9 +15,8 @@ import pytest
 from convexity import analytics as A
 from convexity import attention, fetcher, mpt, persistence
 from convexity import investments as inv
+from tests._frontend import APP_JS as _APP_JS
 from tests.test_finance_math import _analytics
-
-_APP_JS = (Path(__file__).resolve().parent.parent / "src/convexity/static/app.js").read_text()
 
 
 def _returns(n=260, cols=("AAA", "BBB", "CCC"), seed=7):

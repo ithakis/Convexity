@@ -20,11 +20,11 @@ import socket
 import threading
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 import pytest
 
 from convexity import persistence, server
+from tests._frontend import APP_JS
 
 
 def _free_port() -> int:
@@ -53,8 +53,6 @@ def test_port_someone_listens_on_is_skipped():
         port = busy.getsockname()[1]
         assert server._pick_port(port) != port
 
-
-APP_JS = Path(server.__file__).parent / "static" / "app.js"
 
 # Every state-changing route. The guard runs before dispatch, so bodies need
 # not be valid for the 403 cases.
@@ -161,7 +159,7 @@ def test_cross_origin_delete_refused(srv, path, headers):
     "path",
     [
         "/",
-        "/static/app.js",
+        "/static/js/boot.js",
         "/api/watchlists",
         "/api/views",
         "/api/views/Book",
@@ -290,7 +288,7 @@ def test_prefs_route_saves_only_allowed_values(srv):
 def test_every_frontend_post_sends_json():
     """The guard 403s any POST that is not application/json, so every POST the
     page makes must declare it — and nothing may use sendBeacon, which cannot."""
-    src = APP_JS.read_text(encoding="utf-8")
+    src = APP_JS
     assert "sendBeacon" not in src and "XMLHttpRequest" not in src
     posts = [m.start() for m in re.finditer(r'method:\s*"POST"', src)]
     assert len(posts) >= 25  # sanity: the regex still finds them
@@ -302,7 +300,9 @@ def test_every_frontend_post_sends_json():
         opts = window[: end if end > 0 else len(window)]
         if "application/json" not in opts:
             missing.append(src.count("\n", 0, pos) + 1)
-    assert not missing, f"app.js POSTs without Content-Type application/json at lines {missing}"
+    assert not missing, (
+        f"POSTs without Content-Type application/json at lines {missing} of the joined script"
+    )
 
 
 @pytest.mark.parametrize("body", [b"[1, 2]", b"null", b'"x"', b"{bad", b"\xff\xfe"])

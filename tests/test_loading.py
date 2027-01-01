@@ -4,7 +4,6 @@ and on disk. Yahoo is fake_yahoo.py, behind yfinance's real HTTP layer."""
 import sqlite3
 import threading
 import time
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -13,6 +12,7 @@ from tests.fake_yahoo import FakeYahoo, install
 
 from convexity import analytics, cache, fetcher, jobs, persistence, price_store, yahoo
 from convexity import finnhub_adapter as fh
+from tests._frontend import APP_JS as _JS
 
 SYMS = ["AAPL", "MSFT", "NVDA", "SPY"]
 _quick_prices = fetcher.quick_prices  # conftest.py switches it off
@@ -291,8 +291,6 @@ def test_new_prices_never_overwrite_a_newer_save(fake):
 
 
 # --------------------------------------------------------------------- the page
-
-_JS = (Path(fetcher.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
 
 
 def _fn(name):

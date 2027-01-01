@@ -35,7 +35,9 @@ PySide6 window. No accounts. It calls only the hosts listed in §18.
 
 - `src/convexity/`: one module per concern. `server.py` holds the routes,
   `fetcher.py` builds a row, `analytics.py` a portfolio, `investments.py` and
-  `ledger.py` the owner's real book, `static/app.js` the whole page.
+  `ledger.py` the owner's real book, `static/js/` the page, one file per screen
+  ([files.md](docs/architecture/files.md) lists them). Notes and comments that
+  say `app.js` mean those files: search for the function name.
 - User data is never in the repo: it is in the data folder `paths.py` resolves
   (`CONVEXITY_HOME` overrides it).
 
