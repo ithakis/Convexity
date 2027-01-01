@@ -9,6 +9,13 @@ Versions 1.13.1 onward were developed on the `distribution` branch and are
 released together as **v2.0.0** when `distribution` becomes `main` (the app's
 launch); until then they have no tags or GitHub Releases of their own.
 
+## Unreleased
+
+- **The app opens with your data.** The saved table shows at once, My Investments included, and prices are then brought up to date by themselves. Before, prices stayed as old as your last Refresh, and My Investments waited for all of its figures before showing a row.
+- **A Refresh never empties the table, and never loses a company.** Rows stay until their new data arrives, and prices come first, all together. If Yahoo refuses a company, its last data stays, with a note; before, the row turned into an error and was saved that way. Companies left like that are repaired the next time you open the portfolio.
+- **Prices are kept on your computer** (`prices.sqlite` in the data folder), so a launch fetches what is new instead of years of history. With no connection, a portfolio still opens with its figures and says how old the prices are.
+- Fewer requests to Yahoo: downloads no longer break the company-data calls running beside them.
+
 ## 1.38.0 — 2026-11-26
 
 - **Drive Convexity from Claude.** `convexity mcp` is a Model Context Protocol server, so Claude Code or Claude Desktop can work with the app you have open: build, rename and delete portfolios, run their analytics with any weighting, start a refresh and follow it, search companies, read a company's detail and the saved news reads, and in My Investments list, show, create and rename portfolios, read a book's overview and ledger, add entries, delete one, undo and redo. Register it once with `claude mcp add --scope user convexity -- ~/.local/share/uv/tools/convexity/bin/convexity mcp` (README → Use with Claude).

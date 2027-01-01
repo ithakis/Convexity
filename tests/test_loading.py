@@ -303,3 +303,16 @@ def test_the_page_paints_saved_rows_before_it_asks_yahoo():
     assert "bookLoadWeights" not in tab  # the full book page: many seconds
     assert tab.index("DATA = rows;") < tab.index("openedTab(")
     assert "if (opts.clear) { DATA = []; render(); }" in _fn("build")
+
+
+def test_no_answer_from_the_book_is_not_an_empty_book():
+    """Syncing before it answered emptied the book tab on its first opening."""
+    for fn in ("bookSavedWeights", "bookLoadWeights"):
+        assert "if (INV.book && !INV.book.error) bookTabSync(" in _fn(fn)
+
+
+def test_a_price_missed_in_the_quick_download_is_asked_for_again(fake):
+    fake.fail = {"NVDA"}
+    assert set(fetcher.quick_prices(SYMS)) == set(SYMS) - {"NVDA"}
+    fake.fail = set()
+    assert "NVDA" in analytics._bulk_close(SYMS, "2y").columns

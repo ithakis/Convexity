@@ -112,7 +112,8 @@ cd ~/Documents/GitHub/Convexity && git checkout distribution && git pull && CONV
 4. **Python module caching** — restarting the server is the ONLY way to
    pick up changes to `symbol_db.py` or `xlsx_export.py` (or any other
    module). No autoreload.
-5. **Background warm-up** — the page runs `warmRecentTabs()` ~1.2 s after load
+5. **Background warm-up** — the page runs `warmRecentTabs()` ~1.2 s after the
+   open portfolio has its prices and analytics,
    and `preloadFxIndexes()` 1.5 s after that finishes (frontend calls, not
    server startup). They write yfinance deprecation warnings to stdout —
    they look scary but are harmless.

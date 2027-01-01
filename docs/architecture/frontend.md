@@ -1008,6 +1008,23 @@ symbols a request). If the route fails, the chain is the listing's own ticker.
 The `LOGO_HOSTS` block is the only place that may name a host
 (`test_a_logo_is_never_asked_for_by_a_cut_off_ticker`).
 
+### Opening a portfolio (`activateTab`, `openedTab`)
+`activateTab` reads only from this computer (saved rows, presets, analytics saved
+on disk; for the book, its last saved page's weights, at most 0.7 s) and paints.
+Then `openedTab` asks Yahoo:
+
+1. Prices over half an hour old: `updatePrices` → `/api/view-prices` (the status
+   pill shows "updating prices…", or "prices not updated" when Yahoo didn't answer).
+2. The book: `bookLoadWeights`, today's page. Its analytics wait for it.
+3. `requestAnalytics({replace})`: the figures on screen stay until the new ones
+   land, and if they never do. The other periods' saved figures go with them.
+
+The launch warm-ups (`warmRecentTabs`, `preloadFxIndexes`) wait for
+`STATE.opening`, so they don't compete for Yahoo with the open portfolio.
+`build()` keeps the rows on screen (`opts.clear` only for a tab that has none) and
+`upsertDataRow` ignores an error over a good row. `notAnswered()` names the rows
+Yahoo refused, for the pill's tooltip and one toast.
+
 ### Key UI behaviours added in Passes A/B/C
 - **Overlapping builds**: `build()` (now only the new-column rebuild on a
   tab switch) can still overlap a refresh job or another tab's build. `BUILD_GEN` means only the newest build writes `DATA`, saves and

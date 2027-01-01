@@ -869,9 +869,13 @@ def _closes_2y(symbols: list[str]) -> dict[str, pd.Series]:
     """Two years of closes for many symbols in one download (the analytics'
     own cache and disk store), only those Yahoo answered for just now."""
     from convexity import analytics
-    from convexity.cache import STALE_CLOSES
+    from convexity.cache import _BULK_CLOSE_CACHE, STALE_CLOSES
 
     df = analytics._bulk_close(symbols, "2y", retry=False)
+    # Not asked one by one here (it would hold every price back), so a miss is
+    # not an answer yet: the analytics after this must ask properly.
+    for s in set(symbols) - set(df.columns):
+        _BULK_CLOSE_CACHE.pop((s, "2y"), None)
     return {s: df[s].dropna() for s in df.columns if (s, "2y") not in STALE_CLOSES}
 
 

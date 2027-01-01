@@ -7098,7 +7098,8 @@ async function bookSavedWeights() {
     // don't wait for a new one.
     await Promise.race([INV.first, new Promise(r => setTimeout(r, 700))]);
   }
-  bookTabSync({quiet: true});
+  // No answer isn't an empty book: its symbols stay as they were.
+  if (INV.book && !INV.book.error) bookTabSync({quiet: true});
 }
 async function bookLoadWeights() {
   // Share My Investments' own load (one request at launch, not two racing:
@@ -7107,7 +7108,7 @@ async function bookLoadWeights() {
   if (!INV.book || INV.book.empty == null || INV.book.stale) {
     try { await (INV.loading || invLoad()); } catch (e) { return; }
   }
-  bookTabSync({quiet: true});
+  if (INV.book && !INV.book.error) bookTabSync({quiet: true});
 }
 /* Keep the book pill in step with My Investments after any change there. */
 function bookTabSync(opts) {
