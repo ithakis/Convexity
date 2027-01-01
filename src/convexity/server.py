@@ -667,14 +667,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send_json(200, {"job": j.snapshot() if j and not j.background else None})
             return
         if parsed.path == "/api/notifications":
-            # Phase 9: what the page polls (a toast in browser mode, the badge).
-            from convexity import notify
+            # Phase 9: what the page polls (a toast in browser mode, the badge),
+            # and whether an automatic update saved something to read again.
+            from convexity import auto_refresh, notify
 
             try:
                 since = int((parse_qs(parsed.query).get("since") or ["0"])[0])
             except ValueError:
                 since = 0
-            self._send_json(200, notify.outbox(since))
+            self._send_json(200, {**notify.outbox(since), "auto": auto_refresh.status()})
             return
         if parsed.path.startswith("/api/refresh-job/") and parsed.path.endswith("/stream"):
             job_id = parsed.path[len("/api/refresh-job/") : -len("/stream")]
@@ -1372,12 +1373,20 @@ class Handler(BaseHTTPRequestHandler):
                 )
             return
         if parsed.path == "/api/prefs":
-            from convexity import notify
+            from convexity import auto_refresh, notify
             from convexity.persistence import save_prefs
 
             saved = save_prefs(self._read_json())
             notify.on_prefs(saved)
+            auto_refresh.on_prefs(saved)
             self._send_json(200, saved)
+            return
+        if parsed.path == "/api/activity":
+            # Somebody is using the page: the daily update waits (auto_refresh.py).
+            from convexity import auto_refresh
+
+            auto_refresh.touched()
+            self._send_json(200, {})
             return
         if parsed.path in ("/api/notifications/test", "/api/notifications/check"):
             # Settings -> Notifications: a test message, or a pass now (a
@@ -2073,7 +2082,7 @@ def start_server() -> tuple[ThreadingHTTPServer, int]:
     threading.Thread(target=_warm_book, name="cx-warm-book", daemon=True).start()
     # Phase 9: the notification scheduler (a minute tick; its passes are
     # background jobs, so single-flight with every refresh).
-    from convexity import event_study, long_run, news_watch, notify
+    from convexity import auto_refresh, event_study, long_run, news_watch, notify
 
     notify.SCHEDULER.start()
     # The monthly long-history pass: the same kind of job, and it waits its turn.
@@ -2082,6 +2091,8 @@ def start_server() -> tuple[ThreadingHTTPServer, int]:
     news_watch.SCHEDULER.start()
     # The Events view's numbers and notes (P6): the same again.
     event_study.SCHEDULER.start()
+    # Everything once a day, prices while markets are open.
+    auto_refresh.SCHEDULER.start()
     return server, port
 
 

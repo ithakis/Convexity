@@ -138,6 +138,21 @@ const SETTINGS_SECTIONS = [
     render: renderSettingsNotifications,
   },
   {
+    id: "updates",
+    group: "Settings",
+    label: "Automatic updates",
+    description: "While Convexity is open, it keeps your data fresh by itself. Updates run quietly "
+               + "in the background, and your own Refresh always goes first.",
+    keywords: ["automatic", "auto refresh", "update", "daily", "schedule", "6am", "morning", "idle",
+               "inactive", "fresh", "prices", "market hours", "background"],
+    items: [
+      { id: "auto-on", label: "Update automatically", keywords: ["on", "off", "switch"] },
+      { id: "auto-daily", label: "Everything, once a day", keywords: ["daily", "6am", "night", "idle", "news", "analysts"] },
+      { id: "auto-prices", label: "Prices, while markets are open", keywords: ["market", "open", "close", "30 minutes"] },
+    ],
+    render: renderSettingsUpdates,
+  },
+  {
     id: "distribution",
     group: "Settings",
     label: "Price distribution",
@@ -319,6 +334,7 @@ const SETTINGS_ICONS = {
   investments: '<rect x="2" y="4" width="12" height="9.5" rx="1.5"/><path d="M5.5 4V3a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1M2 8h12"/>',
   attention: '<path d="M8 2.2 14.2 13H1.8z"/><path d="M8 6.5v3M8 11.3v.2"/>',
   notifications: '<path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.2 1.2H2.8zM6.6 13.8a1.5 1.5 0 0 0 2.8 0"/>',
+  updates: '<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 1.8v2.8h-2.8M8 5v3l2 1.3"/>',
   distribution: '<path d="M1.8 13.5h12.4M2.5 13c2-.2 2.8-9 5.5-9s3.5 8.8 5.5 9"/>',
   model: '<path d="M1.8 13.5h12.4M2.5 11.5 6 8l2.5 2 3.6-4.3"/><circle cx="13" cy="4.8" r="1.4"/>',
   keys: '<circle cx="5.2" cy="10.8" r="2.7"/><path d="M7.2 8.8 13.5 2.5M11.2 4.8l1.8 1.8M9.6 6.4l1.4 1.4"/>',
@@ -1292,6 +1308,37 @@ async function renderSettingsNotifications(el) {
       msg(d.outcome === "created" ? "Checking your holdings in the background. Anything new arrives in a minute or so."
         : d.outcome === "off" ? "Notifications are off." : "A refresh is running. Try again when it finishes.");
     } catch (e) { msg("Couldn't start a check."); }
+  });
+  highlightSettingsMatches(el);
+}
+
+/* Settings → Automatic updates: the two rules of auto_refresh.py, in words. */
+async function renderSettingsUpdates(el) {
+  let a = null;
+  try { a = (await (await fetch("/api/notifications")).json()).auto; } catch (e) { /* no status */ }
+  const on = a?.on !== false, r = a?.running;
+  const daily = !a ? "" : !on ? "Off" : r ? `Updating now, ${r.done} of ${r.total} done`
+    : a.over ? (a.left ? "Partly done today" : `Done ${stampLabel(a.finished)}`)
+    : a.left ? "Trying the rest again later" : "Waiting until you're away";
+  const prices = !a ? "" : !on ? "Off" : a.prices_at ? `Last ${stampLabel(a.prices_at)}` : "None since opening";
+  const state = (t) => `<span class="settings-row-help">${escapeHtml(t)}</span>`;
+  el.innerHTML =
+    settingsRow({ id: "auto-on", label: "Update automatically",
+      help: "Off means data changes only when you open a portfolio or press Refresh.",
+      control: `<label class="settings-check"><input type="checkbox" data-auto-on${on ? " checked" : ""} aria-label="Update automatically"></label>` }) +
+    settingsRow({ id: "auto-daily", label: "Everything, once a day",
+      help: "From 6:00, the first time you leave Convexity alone for 5 minutes: company data, analysts, news and prices, for My Investments and every portfolio. Left open overnight, it is ready in the morning. If your Mac was asleep, it runs later that day.",
+      control: state(daily) }) +
+    settingsRow({ id: "auto-prices", label: "Prices, while markets are open",
+      help: "Every 30 minutes while a market you follow is open, and once more after it closes for the final prices. Nothing while they are all closed.",
+      control: state(prices) }) +
+    `<div class="settings-row-help" id="auto-msg" role="status"></div>`;
+  el.querySelector("[data-auto-on]").addEventListener("change", async (e) => {
+    try {
+      const res = await fetch("/api/prefs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auto_refresh: e.target.checked }) });
+      if (!res.ok) throw new Error();
+      renderSettingsUpdates(el);
+    } catch (err) { el.querySelector("#auto-msg").textContent = "Couldn't save that. Try again in a moment."; }
   });
   highlightSettingsMatches(el);
 }

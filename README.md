@@ -216,6 +216,8 @@ shorter-horizon returns. Settings → Guide in the app has every formula.
 3. Press **Refresh** (or `R`). It turns red whenever the constituents changed
    since the last refresh. Rows stream in as data is fetched, then news and
    sentiment; long-press it (or `Shift+R`) to refresh every saved portfolio.
+   While it is open, Convexity also updates everything once a day when you are
+   away, and prices while markets are open (**Settings → Automatic updates**).
 4. The portfolio is saved as you edit and restored on the next launch. Remove a
    company with the ✕ on its chip.
 
@@ -333,6 +335,7 @@ src/convexity/
 ├── symbol_db.py        the weekly symbol pack: every Yahoo listing, fuzzy lookup
 ├── search.py           company search: names, themes, criteria (rules + optional AI)
 ├── jobs.py             background refresh jobs (cancellable, survive a reload)
+├── auto_refresh.py     the daily update and the market-hours prices
 ├── investments.py      My Investments: the real book, prices/FX, the page payload
 ├── ledger.py           the ledger engine: average cost, splits, TWR/MWR (pure)
 ├── importer.py         AI import of text, screenshots, PDFs and spreadsheets

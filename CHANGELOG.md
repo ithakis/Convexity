@@ -9,6 +9,12 @@ Versions 1.13.1 onward were developed on the `distribution` branch and are
 released together as **v2.0.0** when `distribution` becomes `main` (the app's
 launch); until then they have no tags or GitHub Releases of their own.
 
+## 1.40.0 — 2027-01-01
+
+- **Convexity keeps your data fresh by itself while it is open.** Once a day, from 6:00, the first time you leave it alone for five minutes, it updates everything: company data, analysts, news and prices, for My Investments and every portfolio, one company at a time in the background. Left open overnight, it is ready in the morning; if the computer was asleep, it runs later that day. Pressing Refresh stops it, and it goes on where it was the next time you are away.
+- **Prices follow the markets:** every 30 minutes while a market you follow is open, and once more after it closes. The open portfolio shows them without a click.
+- Settings has a new page, **Automatic updates**, with both rules in plain words, when each last ran, and one switch for both.
+
 ## 1.39.0 — 2027-01-01
 
 - **The app opens with your data.** The saved table shows at once, My Investments included, and prices are then brought up to date by themselves. Before, prices stayed as old as your last Refresh, and My Investments waited for all of its figures before showing a row.

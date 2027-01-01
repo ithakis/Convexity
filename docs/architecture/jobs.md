@@ -138,6 +138,31 @@ refresh the owner asks for supersedes a background pass** automatically in
 the topbar chip never attaches to it. It saves nothing: the page saves its
 own last good page as on any request, and a degraded page sends nothing.
 
+### Automatic updates (`auto_refresh.py`, 2027-01-01)
+
+The owner's rules, and Settings → Automatic updates says them in the same words.
+Two hidden jobs, one scheduler (`tick`, every minute, off under `CONVEXITY_LONGRUN=0`
+or with the `auto_refresh` preference):
+
+- **`daily`: everything.** A day starts at 6:00 local. Due once a day when nobody has
+  touched the page for 5 minutes (`POST /api/activity`, sent by the page at most every
+  30 s; a server start counts as a touch). There is no separate 6:00 timer: an app left
+  open is idle at 6:00. **A tick more than 3 minutes late means the laptop slept**, and
+  counts as a touch: otherwise the update would start as the lid opens, with no network.
+  Parts run in order: the book's market data, each portfolio (`_run_quotes_phase`), the
+  news not read since 6:00. Each finished part is written to `state/auto_refresh.json`,
+  so a pass stopped by the owner's Refresh goes on from there. A part Yahoo refused is
+  tried again after an hour, three tries a day.
+- **`prices`:** `notify.due` over every followed listing (30 minutes in market hours,
+  once after each close). `update_rows`' first step only: a split or refused row waits
+  for the daily update. It expires the stored closes first, because the half-hour close
+  cache is as long as the time between passes.
+
+A background quotes phase uses one worker, and **never saves a portfolio edited, renamed
+or deleted since it began** (`_moved_on`): that would undo the change. The page never
+attaches to these jobs. `/api/notifications` carries `auto.seq`, which rises with every
+save; the page then reads its rows again (`autoSeen`).
+
 ### Event stream
 
 `GET /api/refresh-job/<id>/stream?since=<seq>`. Job events carry monotonic
