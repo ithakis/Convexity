@@ -58,12 +58,7 @@ jobs:
       # syntax/manifest checks. --no-project runs on the pinned .python-version
       # interpreter without installing the project.
 
-      # Hard gate: AST parse every Python file. Catches syntax errors that
-      # would crash the server on startup. No interpreter quirks — pure grammar.
-      - name: Python syntax check (all .py files)
-        run: uv run --no-project python scripts/check_syntax.py
-
-      # ruff (config in pyproject.toml) replaced the non-blocking pyflakes
+      # ruff (config in pyproject.toml) parses every .py file and replaced the non-blocking pyflakes
       # step in Phase 7: undefined names, unused imports, etc. now fail CI,
       # and so does unformatted code. Pinned to the version in uv.lock (dev
       # extra) so CI and `uv run ruff` agree; bump both together.

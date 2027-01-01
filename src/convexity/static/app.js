@@ -2775,7 +2775,7 @@ function renderHeader(scale = 1) {
     th.dataset.colKey = c.key;
     if (!c.sortable) th.classList.add("no-sort");
     if (c.sortable) {
-      th.onclick = (ev) => {
+      th.onclick = () => {
         /* Suppress click that fires at the end of a drag-reorder gesture. */
         if (th._suppressClick) { th._suppressClick = false; return; }
         if (SORT.key === c.key) SORT.dir *= -1;
@@ -3824,7 +3824,6 @@ function barLabel(interval) {
 }
 
 function renderChart() {
-  const d = DETAIL.data;
   const wrap = $("#m-chart");
   const range = DETAIL.range;
   const src = activeChartSeries();
@@ -5065,7 +5064,7 @@ function fcDraw() {
     ctx.stroke(); ctx.setLineDash([]);
   } else {
     const sim = fcSimulate(d, mode);
-    (sim.ev || []).forEach((e, i) => {
+    (sim.ev || []).forEach((e) => {
       const xe = xT + (xH - xT) * e.days / d.days;
       ctx.strokeStyle = col.border; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(xe, top + 18); ctx.lineTo(xe, bot); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = font(700, 11); ctx.fillStyle = e.estimated ? col.muted : col.text; ctx.globalAlpha = e.estimated ? 0.6 : 1;
@@ -6280,7 +6279,7 @@ function renderSections() {
   }).join("");
 
   const betaC = d.beta_computed, corrC = d.correlation_spy;
-  const betaSec = d.beta_sector, corrSec = d.correlation_sector;
+  const betaSec = d.beta_sector;
 
   // ---- Analyst
   let analystHtml = "";
@@ -6320,7 +6319,6 @@ function renderSections() {
       const r = d.recommendations_trend[0];
       const tot = (r.strongBuy||0) + (r.buy||0) + (r.hold||0) + (r.sell||0) + (r.strongSell||0);
       if (tot > 0) {
-        const pct = (n) => ((n||0) / tot * 100).toFixed(1) + "%";
         recBars = `
           <div class="m-rec-bars">
             <div class="sb" style="flex:${r.strongBuy||0}" title="Strong Buy: ${r.strongBuy}">${r.strongBuy||""}</div>
@@ -9463,7 +9461,7 @@ function wiRrTable(blk, sub) {
     if (!x) return `<td class="${c} na">—</td>`;
     return `<td class="${c} ${c === "bm" ? "" : cls(k, x[k])}">${F[f](x[k])}</td>`;
   };
-  const rel = (side, k, f) => blk[side]?.rel?.[k];
+  const rel = (side, k) => blk[side]?.rel?.[k];
   const body = WI_RR_ROWS.map(([l, k, f]) => `<tr><td>${l}</td>${cell("whatif", k, f, "wi")}${cell("book", k, f, "bk")}${cell("spy", k, f, "bm")}</tr>`).join("")
     + `<tr><td>Beta · vs S&amp;P 500</td><td class="wi">${fmtNumOr(rel("whatif", "beta"), 2)}</td><td class="bk${blk.book ? "" : " na"}">${fmtNumOr(rel("book", "beta"), 2)}</td><td class="bm"></td></tr>`
     + `<tr><td>Tracking err · Info ratio</td><td class="wi">${fmtPctPlain(rel("whatif", "te"))} · ${fmtNumOr(rel("whatif", "ir"), 2)}</td><td class="bk${blk.book ? "" : " na"}">${blk.book ? `${fmtPctPlain(rel("book", "te"))} · ${fmtNumOr(rel("book", "ir"), 2)}` : "—"}</td><td class="bm"></td></tr>`;
@@ -19394,7 +19392,7 @@ RICH_TIPS["inv:risk"] = invTipFor(h => {
   const r = (x) => invOk(x) ? x.toFixed(2) : "—", usd = INV.book.ccy === "USD", bn = invBench();
   const dd = h.max_dd?.[p], bv = h.bench_vol?.[p], k = invVolBand(v), sh = h.sharpe?.[p], so = h.sortino?.[p];
   const calmer = invOk(bv) ? (v < bv - 0.5 ? `: calmer than the ${bn}` : v > bv + 0.5 ? `: bumpier than the ${bn}` : `, about as much as the ${bn}`) : "";
-  const bands = INV_VOL_BANDS.map(([hi, name], i) => `<div class="inv-band b${i}${i === k ? " on" : ""}"></div>`).join("");
+  const bands = INV_VOL_BANDS.map((_, i) => `<div class="inv-band b${i}${i === k ? " on" : ""}"></div>`).join("");
   const names = INV_VOL_BANDS.map(([hi, name], i) => `<span class="${i === k ? "on" : ""}">${name}<br>${i === 0 ? "&lt;6%" : i === 4 ? "30%+" : `${INV_VOL_BANDS[i - 1][0]}–${hi}%`}</span>`).join("");
   const shPos = invOk(sh) ? Math.max(0, Math.min(1, sh / 2)) * 100 : null;
   const tex = `\\sigma_{\\text{yr}} &= \\sigma_d\\,\\sqrt{252} && = ${v.toFixed(1)}\\% \\\\[4pt]`

@@ -30,7 +30,7 @@ from convexity.analytics import (
 from convexity.persistence import clean_trading
 from convexity.cache import _cache_get, _cache_put
 from convexity.fx import _apply_fx_to_closes
-from convexity.helpers import _dedupe_rows_by_symbol, major_ccy
+from convexity.helpers import _dedupe_rows_by_symbol, _safe_num, major_ccy
 
 _MPT_LOOKBACK_YF = {"1Y": "1y", "3Y": "3y", "5Y": "5y", "10Y": "10y"}
 _COV_MODELS = ("sample", "ledoit", "ewma")
@@ -130,9 +130,7 @@ def _market_cap_weights(active: list[str], by_sym: dict) -> dict[str, float]:
     return caps
 
 
-def _analyst_views(
-    active: list[str], by_sym: dict, rf: float
-) -> tuple[dict[str, dict], dict[str, dict]]:
+def _analyst_views(active: list[str], by_sym: dict) -> tuple[dict[str, dict], dict[str, dict]]:
     """Per-asset BL views + a richer analyst-detail block, in ONE fetch pass.
 
     Returns ``(views, detail, ref)``:
@@ -375,17 +373,9 @@ def _held_out(current_weights, symbols: list[str], active: list[str]) -> list[di
             for s in symbols if s not in active and cur.get(s, 0.0) > 0]  # fmt: skip
 
 
-def _num(v) -> float | None:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
-
-
 def _cvar30(p: dict) -> float | None:
     """The displayed 30-day CVaR (the legacy annualised one for old runs)."""
-    return _num(p.get("cvar30") if p.get("cvar30") is not None else p.get("cvar"))
+    return _safe_num(p.get("cvar30") if p.get("cvar30") is not None else p.get("cvar"))
 
 
 SAME_RISK_NOTE = ("Your current weights sit above this frontier point: the run has only a "
@@ -413,13 +403,13 @@ def pick_points(frontier: list[dict], current: dict | None) -> dict:
     lowest-``cvar`` point. Max return per CVaR is not offered: on a real book
     it was a 100% single-stock corner, and the ratio is flat over most of the
     frontier (ill-conditioned). Indexes into ``frontier``."""
-    pts = [(i, _num(p.get("cvar")), p.get("ret")) for i, p in enumerate(frontier or [])]
+    pts = [(i, _safe_num(p.get("cvar")), p.get("ret")) for i, p in enumerate(frontier or [])]
     pts = [(i, c, r) for i, c, r in pts if c is not None and isinstance(r, int | float)]
     if not pts:
         return {"same_risk": None, "min_cvar": None}
     lo = min(pts, key=lambda t: (t[1], -t[2]))[0]
     cur = current or {}
-    risk, ret = _num(cur.get("cvar")), _num(cur.get("ret"))
+    risk, ret = _safe_num(cur.get("cvar")), _safe_num(cur.get("ret"))
     ok = [t for t in pts if risk is not None and t[1] <= risk + 1e-12]
     same = max(ok, key=lambda t: (t[2], -t[1]))[0] if ok else lo
     pick = {"index": same, "fallback": not ok, "current_cvar30": _cvar30(cur)}
@@ -630,7 +620,7 @@ def compute_efficient_frontier_stream(
     t_bl = time.perf_counter()
     cov = mpt.annualized_cov(returns, "daily", cov_model)
     mkt_w = _market_cap_weights(active, by_sym)
-    views, analyst_detail, view_ref = _analyst_views(active, by_sym, rf)
+    views, analyst_detail, view_ref = _analyst_views(active, by_sym)
     bl = mpt.black_litterman(active, cov, mkt_w, views, rf=rf, haircut=haircut)
     # Everything below (frontier, cloud, anchors) optimizes and reports the
     # return net of the rebalancing cost (_drift_cost); bl.mu stays gross.

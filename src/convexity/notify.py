@@ -28,13 +28,12 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import threading
 from collections import deque
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from convexity import books
+from convexity import background, books
 from convexity.helpers import finite_num
 
 DEFAULTS = {"notify_on": True, "quiet_on": True, "quiet_from": "22:00", "quiet_to": "08:00"}
@@ -143,11 +142,6 @@ def add_sink(fn) -> None:
     from the scheduler's thread: the sink hands it to its own GUI thread."""
     if fn not in _SINKS:
         _SINKS.append(fn)
-
-
-def remove_sink(fn) -> None:
-    if fn in _SINKS:
-        _SINKS.remove(fn)
 
 
 def send(kind: str, title: str, body: str, key: str, subtitle: str | None = None) -> dict:
@@ -299,14 +293,11 @@ def watch(cancel=None) -> str:
 
 # ------------------------------------------------------------- scheduler
 
-_STATE: dict = {"last": None, "quiet": False, "thread": None, "stop": threading.Event()}
+_STATE: dict = {"last": None, "quiet": False}
 
 
 def _submit(on_conflict: str = "reject"):
-    from convexity import jobs
-
-    return jobs.submit(scope="current", phases=["watch"], days=7, on_conflict=on_conflict,
-                       entries_by_view={jobs.BOOK_VIEW: ""}, context={"background": True})  # fmt: skip
+    return background.submit("watch", on_conflict)
 
 
 def tick(now: datetime | None = None, *, submit=None) -> str | None:
@@ -387,34 +378,13 @@ def on_prefs(saved: dict) -> None:
             _HELD["items"], _HELD["recap"] = False, None
 
 
-def _loop() -> None:
-    stop = _STATE["stop"]
-    if stop.wait(FIRST_TICK_S):
-        return
-    while True:
-        try:
-            with books.pin():
-                tick()
-        except Exception as exc:  # the scheduler outlives any one bad tick
-            print(f"[notify] tick failed: {type(exc).__name__}: {exc}")
-        if stop.wait(TICK_S):
-            return
+def _pinned_tick() -> None:
+    with books.pin():
+        tick()
 
 
-def start() -> None:
-    """Start the scheduler thread once (server.start_server, both modes)."""
-    if os.environ.get("CONVEXITY_NOTIFY") == "0":  # the test suite's servers
-        return
-    t = _STATE["thread"]
-    if t is not None and t.is_alive():
-        return
-    _STATE["stop"].clear()
-    _STATE["thread"] = threading.Thread(target=_loop, name="notify-scheduler", daemon=True)
-    _STATE["thread"].start()
-
-
-def stop() -> None:
-    _STATE["stop"].set()
+SCHEDULER = background.Scheduler("notify", _pinned_tick, first_s=FIRST_TICK_S, every_s=TICK_S,
+                                 env="CONVEXITY_NOTIFY")  # fmt: skip
 
 
 # ------------------------------------------------------------------- recap
@@ -442,11 +412,9 @@ def _recaps_path():
 
 
 def load_recaps() -> dict[str, dict]:
-    try:
-        raw = json.loads(_recaps_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    weeks = raw.get("weeks") if isinstance(raw, dict) else None
+    from convexity.persistence import _read_json
+
+    weeks = _read_json(_recaps_path()).get("weeks")
     return {k: v for k, v in (weeks or {}).items() if isinstance(k, str) and isinstance(v, dict)}
 
 

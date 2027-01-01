@@ -68,7 +68,6 @@ import contextlib
 import hashlib
 import json
 import math
-import os
 import re
 import threading
 import time
@@ -76,7 +75,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
 
-from convexity import paths
+from convexity import background, paths
 from convexity.persistence import _atomic_write
 
 # Each file's format: bump when a rule below changes and the file is rebuilt.
@@ -145,7 +144,7 @@ MAX_FAILED_CHUNKS = 2
 
 _LOCK = threading.RLock()
 _MEMO: dict = {"history": None, "notes": None}
-_STATE: dict = {"thread": None, "stop": threading.Event(), "next": 0.0, "running": False}
+_STATE: dict = {"next": 0.0}
 # The model's state for the clauses: stopped on a rejected key (401/403) until
 # the keys change (reload_keys), else backing off after failures. A rejected
 # key used to cost ~11 Finnhub + ~11 NIM calls every 10 minutes.
@@ -1199,7 +1198,7 @@ def for_book(
                     index_pct=dr.get("index_pct"),
                 )
     events.sort(key=lambda e: (e.get("session") or e["date"], e["symbol"]), reverse=True)
-    up = upcoming(held, today, upcoming_dates, hist)
+    up = upcoming(held, today, upcoming_dates)
     market_days = sorted(days.values(), key=lambda m: m["date"])
     return {
         "events": events,
@@ -1231,7 +1230,7 @@ def _rail_move_z() -> float:
         return 3.0
 
 
-def upcoming(held: list[dict], today: date, dates: dict | None, hist: dict) -> list[dict]:
+def upcoming(held: list[dict], today: date, dates: dict | None) -> list[dict]:
     """The next 45 days' earnings and ex-dividend dates of the holdings, from
     the Attention rail's events cache (``state/events.json``), with the
     report's time and the analysts' estimate when Yahoo's calendar has them."""
@@ -1995,13 +1994,10 @@ def due(now: float | None = None) -> bool:
 def tick(now: float | None = None, *, submit=None):
     """Start a pass if something is due and nothing else is running; a
     refresh the owner asks for supersedes it."""
-    from convexity import jobs
-
     now = time.time() if now is None else now
     if now < _STATE["next"]:
         return None
-    running = jobs.current()
-    if running is not None and not running.is_terminal():
+    if background.busy():
         return None
     if not due(now):
         return None
@@ -2009,36 +2005,8 @@ def tick(now: float | None = None, *, submit=None):
 
 
 def _submit():
-    from convexity import jobs
-
-    return jobs.submit(scope="current", phases=["events"], days=7,
-                       entries_by_view={jobs.BOOK_VIEW: ""}, context={"background": True})  # fmt: skip
+    return background.submit("events")
 
 
-def _loop() -> None:
-    stop = _STATE["stop"]
-    if stop.wait(FIRST_TICK_S):
-        return
-    while True:
-        try:
-            tick()
-        except Exception as exc:  # the scheduler outlives any one bad tick
-            print(f"[events] tick failed: {type(exc).__name__}: {exc}")
-        if stop.wait(TICK_S):
-            return
-
-
-def start() -> None:
-    """Start the scheduler thread once (server.start_server, both modes)."""
-    if os.environ.get("CONVEXITY_LONGRUN") == "0":  # the test suite's servers
-        return
-    t = _STATE["thread"]
-    if t is not None and t.is_alive():
-        return
-    _STATE["stop"].clear()
-    _STATE["thread"] = threading.Thread(target=_loop, name="event-study", daemon=True)
-    _STATE["thread"].start()
-
-
-def stop() -> None:
-    _STATE["stop"].set()
+SCHEDULER = background.Scheduler("events", lambda: tick(), first_s=FIRST_TICK_S, every_s=TICK_S,
+                                 env="CONVEXITY_LONGRUN")  # fmt: skip

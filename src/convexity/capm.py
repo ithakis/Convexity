@@ -146,7 +146,6 @@ MIN_BSWA = 252  # joint price points for BSWA (the backtest's rule)
 MIN_OLS = 151  # ... for the 1-year daily OLS below that; fewer = prior
 GLITCH = 1.0  # |log return| above this is a data glitch, not a move
 SPIKE = 0.15  # ... and one this big that the next bar undoes (a bad print)
-TTL_DAYS = 1  # a beta is recomputed once a day
 # Shrink scales (2026-10-27 study, below ``finish``): the effective weight is
 # shrink x LIQ x WEEKLY, recorded per estimate as ``w_scale``.
 LIQ_Z0 = 0.25  # zero-return share at which a daily beta is all prior
@@ -459,11 +458,10 @@ def _path():
 
 
 def _load() -> dict:
-    try:
-        d = json.loads(_path().read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) and isinstance(d.get("items"), dict) else {"items": {}}
-    except (OSError, ValueError):
-        return {"items": {}}
+    from convexity.persistence import _read_json
+
+    d = _read_json(_path())
+    return d if isinstance(d.get("items"), dict) else {"items": {}}
 
 
 def _key(symbol: str, years: int) -> str:
@@ -519,40 +517,30 @@ def _saved_lines() -> dict[str, str]:
     (one timed out, and that beta was then kept for the day)."""
     global _LINES_DISK
     if _LINES_DISK is None:
-        out = {}
-        try:
-            d = json.loads(_lines_path().read_text(encoding="utf-8"))
-            cut = (dt.date.today() - dt.timedelta(days=LINES_TTL_DAYS)).isoformat()
-            for k, v in (d if isinstance(d, dict) else {}).items():
-                if (
-                    isinstance(v, dict)
-                    and isinstance(v.get("line"), str)
-                    and str(v.get("day")) >= cut
-                ):
-                    out[k.upper()] = v["line"].upper()
-        except (OSError, ValueError):
-            pass
-        _LINES_DISK = out
+        from convexity.persistence import _read_json
+
+        cut = (dt.date.today() - dt.timedelta(days=LINES_TTL_DAYS)).isoformat()
+        _LINES_DISK = {
+            k.upper(): v["line"].upper()
+            for k, v in _read_json(_lines_path()).items()
+            if isinstance(v, dict) and isinstance(v.get("line"), str) and str(v.get("day")) >= cut
+        }
     return _LINES_DISK
 
 
 def _save_line(symbol: str, line: str) -> None:
-    from convexity.persistence import _atomic_write
+    from convexity.persistence import _atomic_write, _read_json
 
     _saved_lines()[symbol] = line
     today = dt.date.today().isoformat()
     with _LOCK:
         try:
             p = _lines_path()
-            p.parent.mkdir(parents=True, exist_ok=True)
             body = {k: {"line": v, "day": today} for k, v in _saved_lines().items()}
-            try:
-                old = json.loads(p.read_text(encoding="utf-8"))
-                for k in body:
-                    if k != symbol and isinstance(old.get(k), dict) and old[k].get("day"):
-                        body[k]["day"] = old[k]["day"]
-            except (OSError, ValueError, AttributeError):
-                pass
+            old = _read_json(p)
+            for k in body:
+                if k != symbol and isinstance(old.get(k), dict) and old[k].get("day"):
+                    body[k]["day"] = old[k]["day"]
             _atomic_write(p, json.dumps(body, indent=1, sort_keys=True))
         except OSError as e:
             print(f"[beta] lines save: {type(e).__name__}")

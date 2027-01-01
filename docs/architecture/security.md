@@ -6,7 +6,7 @@ The standing public-repo rules (§18) stay in full in CLAUDE.md. This file holds
 
 ## Request-origin guard
 
-From §4 "HTTP routes (`Handler` in `server.py`)" — the route list itself is in [backend.md](backend.md#http-routes-handler-in-serverpy-line-92).
+From §4 "HTTP routes (`Handler` in `server.py`)" — the route list itself is in [backend.md](backend.md#http-routes-handler-in-serverpy).
 
 **Request-origin guard (v1.15) — runs before dispatch in `do_GET` / `do_POST`
 / `do_DELETE` (`Handler._request_allowed`, 403 `{"error": "cross-origin

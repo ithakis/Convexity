@@ -2075,13 +2075,13 @@ def start_server() -> tuple[ThreadingHTTPServer, int]:
     # background jobs, so single-flight with every refresh).
     from convexity import event_study, long_run, news_watch, notify
 
-    notify.start()
+    notify.SCHEDULER.start()
     # The monthly long-history pass: the same kind of job, and it waits its turn.
-    long_run.start()
+    long_run.SCHEDULER.start()
     # The held shares' news, once their reads are days old: the same again.
-    news_watch.start()
+    news_watch.SCHEDULER.start()
     # The Events view's numbers and notes (P6): the same again.
-    event_study.start()
+    event_study.SCHEDULER.start()
     return server, port
 
 

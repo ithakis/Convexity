@@ -53,6 +53,7 @@ from convexity.helpers import (
     _load_local_secret,
     _notify_rate,
 )
+from convexity.persistence import _atomic_write
 from convexity.relevance import DEDUP_SIMILARITY, norm_title, relevance_score, window_sample
 
 # API key loading (env var, then config.json in the data folder) lives in
@@ -267,8 +268,7 @@ def _save_persisted_caches() -> None:
             indent=2,
         )
         with _PERSIST_LOCK:
-            _PERSIST_FILE.parent.mkdir(parents=True, exist_ok=True)
-            _PERSIST_FILE.write_text(body + "\n", encoding="utf-8")
+            _atomic_write(_PERSIST_FILE, body + "\n")
     except Exception as exc:
         print(f"[news] failed to persist caches: {exc}", file=sys.stderr)
 
@@ -966,10 +966,7 @@ def _history_append(record: dict) -> None:
             records.append(record)
             cutoff = (datetime.now(UTC) - timedelta(days=_HISTORY_MAX_DAYS)).strftime("%Y-%m-%d")
             records = [r for r in records if (r.get("date") or "") >= cutoff]
-            _HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-            _HISTORY_FILE.write_text(
-                json.dumps({"version": 2, "records": records}) + "\n", encoding="utf-8"
-            )
+            _atomic_write(_HISTORY_FILE, json.dumps({"version": 2, "records": records}) + "\n")
     except Exception as exc:
         print(f"[news] failed to append sentiment history: {exc}", file=sys.stderr)
 

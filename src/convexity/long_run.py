@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -31,8 +30,8 @@ from datetime import UTC, datetime, timedelta
 import numpy as np
 import pandas as pd
 
-from convexity import books, paths
-from convexity.persistence import _atomic_write
+from convexity import background, books, paths
+from convexity.persistence import _atomic_write, _read_json
 
 VERSION = 2  # of the kept file: bump when a constant below changes, and it is rebuilt
 CHUNK = 4  # symbols per request
@@ -58,7 +57,7 @@ MONTH_DAYS = 21
 
 _LOCK = threading.RLock()
 _MEMO: dict = {"v": None}
-_STATE: dict = {"thread": None, "stop": threading.Event(), "next": 0.0, "tried": {}}
+_STATE: dict = {"next": 0.0, "tried": {}}
 
 
 # ----------------------------------------------------------- time to recover
@@ -381,7 +380,7 @@ def _sane(body) -> dict:
     """Only what has the right shape: a cache, so anything else reads as missing and
     is asked again, and no reader has to check."""
     out = {"v": VERSION, "symbols": {}, "cov": {}}
-    if isinstance(body, dict) and body.get("v") == VERSION:
+    if body.get("v") == VERSION:
         for key in ("symbols", "cov"):
             if isinstance(body.get(key), dict):
                 out[key] = {k: v for k, v in body[key].items() if isinstance(v, dict)}
@@ -392,10 +391,7 @@ def load() -> dict:
     """The kept results. A cache: anything unreadable reads as empty."""
     with _LOCK:
         if _MEMO["v"] is None:
-            try:
-                _MEMO["v"] = _sane(json.loads(_path().read_text(encoding="utf-8")))
-            except (OSError, ValueError):
-                _MEMO["v"] = _sane(None)
+            _MEMO["v"] = _sane(_read_json(_path()))
         return _MEMO["v"]
 
 
@@ -644,13 +640,10 @@ def run_pass(cancel) -> str:
 def tick(now: float | None = None, *, submit=None):
     """Start a pass if something is due and nothing else is running ("after all
     the other things finish"); a refresh arriving later supersedes it."""
-    from convexity import jobs
-
     now = time.time() if now is None else now
     if now < _STATE["next"]:
         return None
-    running = jobs.current()
-    if running is not None and not running.is_terminal():
+    if background.busy():
         return None
     held, ccy = _held_now()
     if not held or not ccy:
@@ -662,36 +655,8 @@ def tick(now: float | None = None, *, submit=None):
 
 
 def _submit():
-    from convexity import jobs
-
-    return jobs.submit(scope="current", phases=["longrun"], days=7,
-                       entries_by_view={jobs.BOOK_VIEW: ""}, context={"background": True})  # fmt: skip
+    return background.submit("longrun")
 
 
-def _loop() -> None:
-    stop = _STATE["stop"]
-    if stop.wait(FIRST_TICK_S):
-        return
-    while True:
-        try:
-            tick()
-        except Exception as exc:  # the scheduler outlives any one bad tick
-            print(f"[long_run] tick failed: {type(exc).__name__}: {exc}")
-        if stop.wait(TICK_S):
-            return
-
-
-def start() -> None:
-    """Start the scheduler thread once (server.start_server, both modes)."""
-    if os.environ.get("CONVEXITY_LONGRUN") == "0":  # the test suite's servers
-        return
-    t = _STATE["thread"]
-    if t is not None and t.is_alive():
-        return
-    _STATE["stop"].clear()
-    _STATE["thread"] = threading.Thread(target=_loop, name="long-run", daemon=True)
-    _STATE["thread"].start()
-
-
-def stop() -> None:
-    _STATE["stop"].set()
+SCHEDULER = background.Scheduler("long_run", lambda: tick(), first_s=FIRST_TICK_S, every_s=TICK_S,
+                                 env="CONVEXITY_LONGRUN")  # fmt: skip

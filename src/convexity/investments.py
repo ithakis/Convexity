@@ -37,7 +37,7 @@ import numpy as np
 import pandas as pd
 
 from convexity import books, ledger, long_run, paths
-from convexity.helpers import SUPPORTED_FX, major_ccy, price_in_major
+from convexity.helpers import SUPPORTED_FX, finite_num, major_ccy, price_in_major
 
 SCHEMA_VERSION = 1
 JOURNAL_MAX = 100
@@ -1698,7 +1698,6 @@ def _risk_share(syms, vps, qty_s, traded, i0: int) -> dict[str, float]:
 
 RISK_SPAN = "10y"
 RISK_VAR_DAYS = 756  # three years of daily returns, like the optimizer's lookback
-RISK_MIN_FALL = long_run.MIN_FALL
 RISK_MONTH_DAYS = 21  # a month, in trading days
 RISK_MIN_DAYS = 60
 
@@ -1708,7 +1707,7 @@ def _risk_stats(px: np.ndarray) -> dict:
     the 95% VaR over a month (the optimizer's 10-day estimator, scaled), the
     worst fall, where it stands against its high, the median and 95th
     percentile of its days below a high, and the trading days each fall of
-    ``RISK_MIN_FALL`` took to get back to it (``long_run.episodes``). The
+    ``long_run.MIN_FALL`` took to get back to it (``long_run.episodes``). The
     card's recovery curve prefers the longer ``long_run`` record; this is what
     it shows until that record is there."""
     from convexity import mpt
@@ -2554,7 +2553,7 @@ def _saved_rows(persistence) -> tuple[dict, dict]:
                 continue
             if r.get("target_mean_price") is not None:
                 rows.setdefault(r["symbol"], r)
-            if _num_ok(r.get("revenue_growth")):
+            if finite_num(r.get("revenue_growth")) is not None:
                 growth.setdefault(r["symbol"], r["revenue_growth"])
     _SAVED_ROWS = (mtime, rows, growth)
     return rows, growth
@@ -2573,7 +2572,7 @@ def _research_extras(symbols: list[str]) -> dict[str, dict]:
     for s in symbols:
         r = rows.get(s) or {}
         t, px = r.get("target_mean_price"), r.get("price")
-        up = (t / px - 1) * 100 if _num_ok(t) and _num_ok(px) and px > 0 else None
+        up = (t / px - 1) * 100 if finite_num(t) is not None and (finite_num(px) or 0) > 0 else None
         out[s] = {"news_sentiment": ns.get_cached_sentiment(s), "upside_pct": up,
                   "revenue_growth": growth.get(s)}  # fmt: skip
     return out
@@ -2599,10 +2598,6 @@ def _pack_kind(symbol: str, name: str | None = None) -> dict:
         return {"sector": None, "fund": bool(name and _FUND_NAME.search(name))}
     fund = hit.type in ("etf", "fund")
     return {"sector": None if fund else hit.sector or None, "fund": fund}
-
-
-def _num_ok(v) -> bool:
-    return isinstance(v, int | float) and not isinstance(v, bool) and math.isfinite(v)
 
 
 def _pending_rows(raw: dict, pending: set[str]) -> list[dict]:

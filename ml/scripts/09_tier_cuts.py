@@ -55,8 +55,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from ml import config  # noqa: E402
-from ml.scripts.train_utils import daily_ic, load_panel  # noqa: E402
+from ml import config
+from ml.scripts.train_utils import daily_ic, load_panel
 
 TIER_PCT = [5.0, 15.0, 85.0, 95.0]
 # (calibrate from, calibrate to / verify from). Verification runs to end of data.

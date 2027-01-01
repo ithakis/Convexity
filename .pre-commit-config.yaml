@@ -12,20 +12,7 @@
 
 repos:
   # -------------------------------------------------------------------------
-  # 1. Python syntax check — hard gate, fast (~0.5s for whole repo)
-  # -------------------------------------------------------------------------
-  - repo: local
-    hooks:
-      - id: python-syntax-check
-        name: Python syntax check (ast.parse)
-        language: script
-        entry: scripts/check_syntax.py
-        pass_filenames: false
-        always_run: true
-        stages: [pre-commit]
-
-  # -------------------------------------------------------------------------
-  # 2. ruff — lint + format check (config in pyproject.toml), as in CI
+  # 1. ruff — lint + format check (config in pyproject.toml), as in CI
   # -------------------------------------------------------------------------
   - repo: local
     hooks:
@@ -45,7 +32,7 @@ repos:
         stages: [pre-commit]
 
   # -------------------------------------------------------------------------
-  # 3. pytest — metrics unit tests
+  # 2. pytest — metrics unit tests
   # -------------------------------------------------------------------------
   - repo: local
     hooks:

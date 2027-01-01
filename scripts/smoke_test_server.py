@@ -24,7 +24,7 @@ from pathlib import Path
 # not the repo root).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from convexity.server import shutdown_server, start_server  # noqa: E402
+from convexity.server import shutdown_server, start_server
 
 
 def _get(url: str, timeout: float = 5.0):

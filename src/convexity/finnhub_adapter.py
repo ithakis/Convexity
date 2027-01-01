@@ -284,7 +284,6 @@ def _via(out: dict, fsym: str, symbol: str) -> dict:
 # year) and timed out at 15 s on XOM: so always by form, 3 calls a company
 # (4 for a 40-F filer). Cached here, in _FH_CACHE, so reload_keys() drops it
 # with the key. A failed call is never cached and never reads as "none".
-_FILING_FORMS = ("10-Q", "8-K", "10-K", "6-K", "20-F", "40-F")
 _FILING_FIELDS = ("cik", "form", "filedDate", "acceptedDate", "reportUrl", "filingUrl")
 FILINGS_NONE_TTL = 86400.0  # an unsponsored ADR doesn't start filing overnight
 # Nothing at all for an exchange-listed line can't be true (every one files):

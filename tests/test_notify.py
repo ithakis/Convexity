@@ -27,7 +27,7 @@ def _clean(monkeypatch):
     notify.add_sink(sent.append)
     jobs.__dict__["_CURRENT"] = None
     yield sent
-    notify.remove_sink(sent.append)
+    notify._SINKS.clear()
     jobs.__dict__["_CURRENT"] = None
 
 
@@ -212,7 +212,7 @@ def test_two_passes_at_once_send_an_item_once(_clean):
         a.join(2)
         b.join(2)
     finally:
-        notify.remove_sink(slow)
+        notify._SINKS.remove(slow)
     assert [m["key"] for m in _clean] == ["holding|NVDA"]
 
 

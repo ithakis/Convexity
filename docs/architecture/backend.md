@@ -942,7 +942,7 @@ retrying fetch for stand-ins, and a cold read went from 18 s to 99 s. `_risk_sta
 Bad month is `mpt.var_cvar_horizon` at 95% on the last `RISK_VAR_DAYS` (the
 optimizer's 10-day estimator scaled to a 21-day month, reported negative); the drawdown
 figures are percent, negative. Recovery times span high to next high for falls
-of `RISK_MIN_FALL` or more; **the unfinished fall is kept apart (`open_days`)**,
+of `long_run.MIN_FALL` or more; **the unfinished fall is kept apart (`open_days`)**,
 because dropping it makes the holding that never came back look the quickest
 (a young listing's small dips recover in days while its one big fall still
 runs). The Positions sheet carries the same figures.
@@ -1283,7 +1283,7 @@ plain code sets every number and label, the model writes one clause.
   Plain price alerts are `info`: in-app only (alert research). `armed: false`
   (first run, or after the switch was off) makes the next pass a baseline:
   what is in the rail then is recorded, not sent.
-- **The scheduler** (`notify.start()` from `start_server`, both modes; off
+- **The scheduler** (`notify.SCHEDULER`, a `background.Scheduler` started by `start_server`, both modes; off
   with `CONVEXITY_NOTIFY=0`, which the tests set) ticks every minute:
   quiet-hours end, the recap, then `due()`: every 30 min while a held
   listing's market is open (suffix table `_MARKETS`, US hours otherwise),

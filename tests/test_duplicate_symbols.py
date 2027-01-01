@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from convexity import analytics, helpers, jobs, persistence  # noqa: E402
+from convexity import analytics, helpers, jobs, persistence
 
 # The real repro, in the order the saved view actually held it.
 _DUP_SYMBOLS = [

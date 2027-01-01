@@ -34,13 +34,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from ml import config  # noqa: E402
+from ml import config
 
 
 from ml.scripts.train_utils import (
     daily_ic,
     decile_means,
-    group_spearman,  # noqa: E402
+    group_spearman,
     load_panel,
     load_split,
 )

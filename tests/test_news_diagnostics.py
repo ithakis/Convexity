@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from convexity import news_diagnostics as nd  # noqa: E402
+from convexity import news_diagnostics as nd
 
 N_DAYS, N_SYMS = 70, 30
 

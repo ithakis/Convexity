@@ -3,7 +3,7 @@ train/serve parity the deployed model depends on."""
 
 import math
 
-import numpy as np  # noqa: E402
+import numpy as np
 import pytest
 
 from convexity import ml_features as mf

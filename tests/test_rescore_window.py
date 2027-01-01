@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from convexity import news_sentiment as ns  # noqa: E402
+from convexity import news_sentiment as ns
 
 DAY = 86400
 
