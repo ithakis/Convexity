@@ -114,11 +114,9 @@ def _clean_levels(raw) -> dict[str, float]:
 def load_state() -> dict:
     """Thresholds, dismissed and seen; a missing or malformed file is the
     defaults (it is a preference, never the book)."""
-    try:
-        raw = json.loads(_state_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raw = {}
-    raw = raw if isinstance(raw, dict) else {}
+    from convexity.persistence import _read_json
+
+    raw = _read_json(_state_path())
     return {"rules": _clean_rules(raw.get("rules")), "dismissed": _clean_levels(raw.get("dismissed")),
             "seen": _clean_levels(raw.get("seen")), "snoozed": _clean_snoozed(raw.get("snoozed")),
             "notified": _clean_levels(raw.get("notified")), "armed": raw.get("armed") is True}  # fmt: skip
@@ -1115,12 +1113,9 @@ def _events_path():
 
 def load_events() -> dict[str, dict]:
     """{symbol: {earnings, ex_div, at}}; a malformed file is {} (a cache)."""
-    try:
-        raw = json.loads(_events_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(raw, dict):
-        return {}
+    from convexity.persistence import _read_json
+
+    raw = _read_json(_events_path())
     return {s: v for s, v in raw.items() if isinstance(s, str) and isinstance(v, dict)}
 
 

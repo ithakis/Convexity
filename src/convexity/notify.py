@@ -412,11 +412,9 @@ def _recaps_path():
 
 
 def load_recaps() -> dict[str, dict]:
-    try:
-        raw = json.loads(_recaps_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    weeks = raw.get("weeks") if isinstance(raw, dict) else None
+    from convexity.persistence import _read_json
+
+    weeks = _read_json(_recaps_path()).get("weeks")
     return {k: v for k, v in (weeks or {}).items() if isinstance(k, str) and isinstance(v, dict)}
 
 

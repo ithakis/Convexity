@@ -40,6 +40,17 @@ def _atomic_write(path: Path, body: str) -> None:
         raise
 
 
+def _read_json(path) -> dict:
+    """A JSON object from disk; missing, unreadable or any other shape is {}.
+    For caches and preferences only: the book and the plans must tell a
+    malformed file from an empty one, or they would be overwritten."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 # ----------------------------- File paths -----------------------------------
 
 # All under <data>/state/ (src/convexity/paths.py) — never next to the code. The
@@ -644,16 +655,8 @@ def clear_analytics_cache(view_name: str) -> None:
 
 
 def load_watchlists() -> dict[str, str]:
-    watchlists_path = _watchlists_path()
     with _WATCHLISTS_LOCK:
-        if not watchlists_path.exists():
-            return {}
-        try:
-            raw = json.loads(watchlists_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            return {}
-    if not isinstance(raw, dict):
-        return {}
+        raw = _read_json(_watchlists_path())
     watchlists: dict[str, str] = {}
     for name, entries in raw.items():
         clean_name = str(name).strip()
@@ -724,14 +727,7 @@ def delete_watchlist(name: str) -> dict[str, str]:
 
 
 def _read_mpt_raw() -> dict:
-    path = Path(_MPT_FILE)
-    if not path.exists():
-        return {}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return _read_json(_MPT_FILE)
 
 
 def _write_mpt_raw(raw: dict) -> None:
@@ -832,16 +828,7 @@ _RETIRED_FACTORY_COLUMNS: dict[str, list[list[str]]] = {
 
 
 def _read_column_views_raw() -> dict:
-    path = _column_views_path()
-    empty = {"custom_views": {}, "builtin_overrides": {}, "active_view": "Default"}
-    if not path.exists():
-        return empty
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return empty
-    if not isinstance(data, dict):
-        return empty
+    data = _read_json(_column_views_path())
     cv = data.get("custom_views") if isinstance(data.get("custom_views"), dict) else {}
     active = _normalize_builtin_column_view_name(str(data.get("active_view") or "Default"))
     cleaned: dict[str, dict] = {}
@@ -1095,11 +1082,7 @@ def _clean_prefs(raw) -> dict:
 
 def load_prefs() -> dict:
     """The saved preferences, allow-listed; a missing or malformed file is {}."""
-    try:
-        raw = json.loads(paths.state_file("prefs").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return _clean_prefs(raw)
+    return _clean_prefs(_read_json(paths.state_file("prefs")))
 
 
 def trading_prefs() -> dict:

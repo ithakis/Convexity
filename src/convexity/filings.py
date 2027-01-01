@@ -237,13 +237,9 @@ def _naming_path():
 
 
 def _naming_load() -> dict:
-    import json
+    from convexity.persistence import _read_json
 
-    try:
-        d = json.loads(_naming_path().read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return _read_json(_naming_path())
 
 
 def fiscal_naming(line: str | None) -> str | None:

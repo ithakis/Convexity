@@ -31,7 +31,7 @@ import numpy as np
 import pandas as pd
 
 from convexity import background, books, paths
-from convexity.persistence import _atomic_write
+from convexity.persistence import _atomic_write, _read_json
 
 VERSION = 2  # of the kept file: bump when a constant below changes, and it is rebuilt
 CHUNK = 4  # symbols per request
@@ -380,7 +380,7 @@ def _sane(body) -> dict:
     """Only what has the right shape: a cache, so anything else reads as missing and
     is asked again, and no reader has to check."""
     out = {"v": VERSION, "symbols": {}, "cov": {}}
-    if isinstance(body, dict) and body.get("v") == VERSION:
+    if body.get("v") == VERSION:
         for key in ("symbols", "cov"):
             if isinstance(body.get(key), dict):
                 out[key] = {k: v for k, v in body[key].items() if isinstance(v, dict)}
@@ -391,10 +391,7 @@ def load() -> dict:
     """The kept results. A cache: anything unreadable reads as empty."""
     with _LOCK:
         if _MEMO["v"] is None:
-            try:
-                _MEMO["v"] = _sane(json.loads(_path().read_text(encoding="utf-8")))
-            except (OSError, ValueError):
-                _MEMO["v"] = _sane(None)
+            _MEMO["v"] = _sane(_read_json(_path()))
         return _MEMO["v"]
 
 

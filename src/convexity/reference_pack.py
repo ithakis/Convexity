@@ -348,10 +348,9 @@ def enabled() -> bool:
     own history and the training anchor."""
     if env_disabled():
         return False
-    try:
-        return json.loads(_settings_file().read_text("utf-8")).get("enabled", True) is not False
-    except (OSError, ValueError, AttributeError):
-        return True
+    from convexity.persistence import _read_json
+
+    return _read_json(_settings_file()).get("enabled", True) is not False
 
 
 def set_enabled(on: bool) -> dict:

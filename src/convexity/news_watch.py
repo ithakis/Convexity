@@ -19,7 +19,7 @@ import time
 from datetime import datetime
 
 from convexity import background, paths
-from convexity.persistence import _atomic_write
+from convexity.persistence import _atomic_write, _read_json
 
 STALE_S = 3 * 86400  # a read this old is worth replacing
 RETRY_S = 6 * 3600  # after a failed read
@@ -33,13 +33,7 @@ def _path():
 
 def _tried() -> dict:
     """{symbol: when it was last tried}; a damaged file only means asking again."""
-    try:
-        body = json.loads(_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(body, dict):
-        return {}
-    return {k: v for k, v in body.items() if isinstance(v, int | float)}
+    return {k: v for k, v in _read_json(_path()).items() if isinstance(v, int | float)}
 
 
 def _mark(symbol: str, when: float) -> None:
