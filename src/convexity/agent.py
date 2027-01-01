@@ -275,7 +275,7 @@ def _web(query: str) -> list[dict]:
     ]  # fmt: skip
 
 
-def _ask(messages: list, tools: list, cancel, stop_at: float):
+def _ask(messages: list, tools: list, cancel, stop_at: float, w: _Work):
     """One turn of the model. The free service refuses calls that come too
     fast (429) and is sometimes overloaded (5xx), so it waits and asks again."""
     from convexity import news_sentiment as ns
@@ -301,6 +301,8 @@ def _ask(messages: list, tools: list, cancel, stop_at: float):
             print(f"[agent] model call failed: {type(e).__name__} {code or ''}", flush=True)
             if code in (400, 401, 403, 404, 410):
                 return None
+            if code == 429:
+                w.say("The free AI service is busy, waiting a moment", w.part)
             time.sleep(min(1.5 * 2**attempt, max(0.0, stop_at - time.time())))
     return None
 
@@ -334,7 +336,7 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
         if time.time() < _web_off_until:
             closed.add("search_web")
         tools = [t for t in TOOLS if t["function"]["name"] not in closed]
-        msg = _ask(messages, [_SUBMIT] if last else tools, cancel, stop_at)
+        msg = _ask(messages, [_SUBMIT] if last else tools, cancel, stop_at, w)
         if msg is None:
             return None
         calls = [(c.id, c.function.name, c.function.arguments) for c in msg.tool_calls or []]

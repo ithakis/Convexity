@@ -11,9 +11,11 @@ itself: it is printed, for a person to judge.
 Needs NVIDIA_API_KEY in the environment (CLAUDE.md §3) and a temp
 CONVEXITY_HOME with the symbol pack installed:
 
-    CONVEXITY_HOME=<temp home> NVIDIA_API_KEY=... uv run python scripts/eval_search_results.py [--agent] [words in a question]
+    CONVEXITY_HOME=<temp home> NVIDIA_API_KEY=... uv run python scripts/eval_search_results.py [--agent] [words in a question | words in another]
 
-With --agent the search agent (agent.py) answers instead of the plain search.
+With --agent the search agent (agent.py) answers instead of the plain search,
+with a pause between questions: NVIDIA's free service began to refuse calls
+after about eight in a row, which no person searching would reach.
 """
 
 import sys
@@ -25,6 +27,7 @@ from convexity import agent
 from convexity import search as s
 from convexity import symbol_db as sdb
 
+PAUSE_S = 20
 SHOWN = 15  # results a person would look through
 ENOUGH = 0.6  # share of the expected companies a pass needs
 
@@ -101,6 +104,8 @@ def by_agent(text: str) -> dict:
 def check(
     text: str, must: str, never: str, figures, memo: dict, use_agent: bool
 ) -> tuple[bool, float, int]:
+    if use_agent:
+        time.sleep(PAUSE_S)
     t0 = time.time()
     r = by_agent(text) if use_agent else s.run(s.parse(text), limit=SHOWN)
     took = time.time() - t0
@@ -134,7 +139,7 @@ def main() -> int:
         return 2
     use_agent = "--agent" in sys.argv
     only, memo = " ".join(a for a in sys.argv[1:] if a != "--agent").lower(), {}
-    cases = [c for c in CASES if only in c[0].lower()]
+    cases = [c for c in CASES if any(o.strip() in c[0].lower() for o in only.split("|"))]
     if not cases:
         print(f"No question contains {only!r}.")
         return 2

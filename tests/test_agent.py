@@ -27,7 +27,7 @@ def script(monkeypatch, *turns):
     """Each turn is [(tool, arguments), ...]; returns what the model was sent."""
     sent, left = [], list(turns)
 
-    def ask(messages, tools, cancel, stop_at):
+    def ask(messages, tools, cancel, stop_at, w):
         sent.append((json.loads(json.dumps(messages)), [t["function"]["name"] for t in tools]))
         turn = left.pop(0) if len(left) > 1 else left[0]
         calls = [
@@ -151,3 +151,24 @@ def test_a_web_search_that_refuses_is_not_offered_again(monkeypatch):
     sent = script(monkeypatch, [("search_web", {"query": "x"}), LOOK], [answer()])
     agent.find("anything")
     assert "search_web" in sent[0][1] and "search_web" not in sent[1][1]
+
+
+def test_a_busy_service_is_waited_for_and_said(monkeypatch):
+    class Busy(Exception):
+        status_code = 429
+
+    replies = [Busy(), N(choices=[N(message="ok")])]
+
+    def create(**kw):
+        r = replies.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+    client = N(chat=N(completions=N(create=create)))
+    monkeypatch.setattr("convexity.news_sentiment._get_client", lambda: client)
+    monkeypatch.setattr(agent.time, "sleep", lambda s: None)
+    said = []
+    w = agent._Work(said.append)
+    assert agent._ask([], [], None, agent.time.time() + 60, w) == "ok"
+    assert "busy" in said[0]["text"]
