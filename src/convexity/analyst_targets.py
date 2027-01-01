@@ -574,11 +574,13 @@ def track_record(closes=None) -> dict:
 
 
 def _fetch_closes(symbols: set[str], since: str) -> dict:
-    import yfinance as yf
+    from convexity import yahoo
 
     out = {}
     try:
-        df = yf.download(sorted(symbols), start=since, auto_adjust=False, progress=False)["Close"]
+        df = yahoo.download(sorted(symbols), start=since, auto_adjust=False, progress=False)[
+            "Close"
+        ]
     except Exception as e:
         print(f"[targets] track record closes: {type(e).__name__}")
         return out

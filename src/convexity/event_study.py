@@ -1321,7 +1321,7 @@ def _download(symbols: list[str], now: datetime, cancel) -> dict[str, dict]:
     """Five years of adjusted daily OHLCV, a few symbols a request (dividends
     adjusted in, so an ex-date drop is not a move). A failed chunk is simply
     missing: never "no events"."""
-    import yfinance as yf
+    from convexity import yahoo
 
     out: dict[str, dict] = {}
     failed = 0
@@ -1332,7 +1332,7 @@ def _download(symbols: list[str], now: datetime, cancel) -> dict[str, dict]:
             break
         chunk = symbols[k : k + CHUNK]
         try:
-            df = yf.download(tickers=chunk, period=PERIOD, interval="1d", auto_adjust=True,
+            df = yahoo.download(tickers=chunk, period=PERIOD, interval="1d", auto_adjust=True,
                              group_by="ticker", threads=True, progress=False)  # fmt: skip
         except Exception as exc:
             print(f"[events] Yahoo failed: {type(exc).__name__}")

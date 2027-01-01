@@ -53,6 +53,7 @@ from convexity import books as _books
 from convexity import investments as _investments
 from convexity.fetcher import fetch_detail, range_history
 from convexity.fetcher import stream_quotes as fetcher_stream_quotes
+from convexity.fetcher import update_rows
 
 # NB: convexity.frontier (and its numba/mpt dependency, ~1.7s to
 # import) is imported lazily at its two call sites below — the MPT/Optimize
@@ -85,6 +86,7 @@ from convexity.persistence import (
     set_builtin_view_heat,
     set_active_weight_preset,
     set_last_view,
+    update_view_prices,
     upsert_analytics_cache,
     upsert_column_view,
     upsert_watchlist,
@@ -196,6 +198,38 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Accel-Buffering", "no")
         self.end_headers()
+
+    def _handle_view_prices(self) -> None:
+        """POST {name}: a saved view's rows at today's prices (NDJSON,
+        fetcher.update_rows), then ``{"type": "done", prices_at}``. The page asks
+        when it opens a portfolio whose prices are old. Nothing is saved when
+        Yahoo didn't answer, or when the view was saved again meanwhile."""
+        try:
+            name = str(self._read_json().get("name") or "")
+        except Exception as exc:
+            self._send_json(400, {"error": str(exc)})
+            return
+        view = load_view(name)
+        rows, saved_at = view.get("rows") or [], view.get("saved_at")
+        if not rows:
+            self._send_json(404, {"error": "no saved rows"})
+            return
+        self._begin_ndjson()
+        gen = update_rows(rows, view.get("prices_at") or saved_at)
+        now = {r.get("symbol"): r for r in rows}
+        try:
+            prices_at = None
+            for msg in gen:
+                new = msg["rows"] if msg["type"] == "prices" else [msg["row"]]
+                now.update({r["symbol"]: r for r in new})
+                self.wfile.write(_safe_json(msg))
+                self.wfile.flush()
+                if new:  # saved as it goes: closing the page loses nothing
+                    prices_at = update_view_prices(name, saved_at, list(now.values()))
+            self.wfile.write(_safe_json({"type": "done", "prices_at": prices_at}))
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            gen.close()
 
     # ----------------------------- refresh jobs -----------------------------
 
@@ -1712,6 +1746,10 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.flush()
             except (BrokenPipeError, ConnectionResetError):
                 gen.close()
+            return
+
+        if parsed.path == "/api/view-prices":
+            self._handle_view_prices()
             return
 
         if parsed.path == "/api/refresh-job":

@@ -99,6 +99,7 @@ def list_views() -> dict:
         out[name] = {
             "entries": entry.get("entries") or "",
             "saved_at": entry.get("saved_at"),
+            "prices_at": entry.get("prices_at"),
             # Counted the way load_view returns them, so a view saved with
             # repeated symbols before the dedupe doesn't report phantom rows.
             "row_count": len(_dedupe_rows_by_symbol(rows)) if isinstance(rows, list) else 0,
@@ -177,6 +178,7 @@ def save_view(name: str, entries: str, rows: list, *, set_last: bool = True) -> 
         views_map = raw.get("views") if isinstance(raw.get("views"), dict) else {}
         prior = views_map.get(clean_name) if isinstance(views_map.get(clean_name), dict) else None
         if prior:
+            payload["rows"] = _keep_good_rows(prior.get("rows"), payload["rows"])
             # Everything that isn't the rows: a refresh rewrites the rows only.
             # "whatif" (Phase 4) was once missing here, which would have turned a
             # what-if into a plain portfolio on its first refresh.
@@ -191,30 +193,61 @@ def save_view(name: str, entries: str, rows: list, *, set_last: bool = True) -> 
     return payload
 
 
-def last_saved_row(symbol: str) -> tuple[dict, str] | None:
-    """The most recently saved row of ``symbol`` in any portfolio, with its
-    view's ``saved_at``; None when no saved view holds it. Read only when
-    Yahoo withholds a share's fundamentals (fetcher._carry_fundamentals)."""
-    sym = (symbol or "").upper()
-    if not sym:
-        return None
+def is_whole(row) -> bool:
+    """A row that was fetched: not a failed one, and not only its price."""
+    return isinstance(row, dict) and not row.get("error") and not row.get("partial")
+
+
+def _keep_good_rows(old, new: list) -> list:
+    """A fetch Yahoo refused never erases what an earlier one got: the saved
+    row stays. The fetch itself already hands back kept rows
+    (fetcher._keep_last_good); this is the last gate before the file."""
+    good = {r.get("symbol"): r for r in (old if isinstance(old, list) else []) if is_whole(r)}
+    return [
+        good.get(r.get("symbol"), r) if isinstance(r, dict) and not is_whole(r) else r for r in new
+    ]
+
+
+def update_view_prices(name: str, saved_at: str, rows: list) -> str | None:
+    """New prices for a saved view's rows, and when they are from
+    (``prices_at``). ``saved_at`` still says when the rows were fetched whole.
+    None, and nothing written, when the view was saved again meanwhile: those
+    rows are newer."""
+    with _VIEWS_LOCK:
+        raw = _read_views_raw()
+        entry = (raw.get("views") or {}).get(name)
+        if not isinstance(entry, dict) or entry.get("saved_at") != saved_at:
+            return None
+        entry["rows"] = _keep_good_rows(entry.get("rows"), rows)
+        entry["prices_at"] = datetime.now(UTC).isoformat()
+        _write_views_raw(raw)
+        return entry["prices_at"]
+
+
+def last_saved_rows(symbols) -> dict[str, tuple[dict, str]]:
+    """{SYMBOL: its most recently saved good row in any portfolio, with that
+    view's ``saved_at``}. Read only when Yahoo withholds something
+    (fetcher._carry_fundamentals, _keep_last_good): the file is MBs."""
+    want = {str(s).upper() for s in symbols if s}
+    if not want:
+        return {}
     with _VIEWS_LOCK:
         raw = _read_views_raw()
     views_map = raw.get("views") if isinstance(raw.get("views"), dict) else {}
-    best: tuple[dict, str] | None = None
+    best: dict[str, tuple[dict, str]] = {}
     for view in views_map.values():
         if not isinstance(view, dict):
             continue
         at = str(view.get("saved_at") or "")
         for row in view.get("rows") or []:
-            if (
-                isinstance(row, dict)
-                and str(row.get("symbol") or "").upper() == sym
-                and not row.get("error")
-                and (best is None or at > best[1])
-            ):
-                best = (row, at)
+            sym = str(row.get("symbol") or "").upper() if is_whole(row) else ""
+            if sym in want and (sym not in best or at > best[sym][1]):
+                best[sym] = (row, at)
     return best
+
+
+def last_saved_row(symbol: str) -> tuple[dict, str] | None:
+    return last_saved_rows([symbol]).get((symbol or "").upper())
 
 
 def mark_view_stale(name: str, entries: str) -> bool:
