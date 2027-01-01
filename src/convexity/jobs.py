@@ -470,6 +470,12 @@ def _finish(job: Job, state: str) -> None:
             globals()["_CURRENT"] = None
 
 
+def _answered(row: dict) -> bool:
+    """Yahoo answered for it: not an error, and not an earlier row or a bare
+    price standing in for one (fetcher._keep_last_good)."""
+    return persistence.is_whole(row) and not row.get("kept_from")
+
+
 def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> None:
     job.phase = "quotes"
     entries = job.entries.get(view) or ""
@@ -498,6 +504,8 @@ def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> 
                 total=msg["total"],
                 symbols=msg["symbols"],
             )
+        elif msg["type"] == "prices":
+            job.emit("prices", view=view, rows=msg["rows"])
         elif msg["type"] == "row":
             row = msg["row"]
             rows.append(row)
@@ -509,7 +517,7 @@ def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> 
                 phase="quotes",
                 view=view,
                 symbol=row.get("symbol"),
-                state="error" if row.get("error") else "ok",
+                state="ok" if _answered(row) else "error",
                 done=msg["done"],
                 total=msg["total"],
                 row=row,
@@ -526,7 +534,7 @@ def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> 
         )
         return
 
-    failed = sum(1 for r in rows if r.get("error"))
+    failed = sum(1 for r in rows if not _answered(r))
     ok = len(rows) - failed
     saved = False
     reason = None

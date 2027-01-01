@@ -16,6 +16,15 @@ Each of these has cost real debugging time; the link goes to the full story.
   behind a `.venv` symlink. [running.md](running.md)
 - **The installed app is a uv tool, not the checkout** — editing the checkout
   changes nothing the user runs until reinstalled. [running.md](running.md)
+- **Saved data first, then Yahoo** (2027-01-01): opening a portfolio paints its
+  saved rows before any request (`activateTab`, then `openedTab`), a Refresh never
+  blanks the table, and a refused row never replaces a good one.
+  [backend.md → Streaming row build](backend.md#streaming-row-build-apiquotes-stream-ndjson) ·
+  [frontend.md → Opening a portfolio](frontend.md#opening-a-portfolio-activatetab-openedtab)
+- **Call `yahoo.download`, never `yf.download`**: it swaps the session under every
+  `.info` call running beside it (401s). Closes are kept on disk, and a top-up that
+  disagrees with them refetches the whole history.
+  [backend.md → Prices on disk](backend.md#prices-on-disk-and-one-yahoo-session-price_storepy-yahoopy-2027-01-01)
 - **One row per symbol, everywhere** — duplicate symbols 500 the analytics.
   [backend.md → Persistence](backend.md#persistence)
 - **Yahoo's units are not uniform** — `debtToEquity` and `dividendYield` are

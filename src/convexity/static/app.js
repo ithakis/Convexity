@@ -6503,12 +6503,26 @@ function stampLabel(when) {
   if (ago === 1) return `Yesterday ${hm}`;
   return `${fmtDateMD(d)} ${hm}`;
 }
+/* Rows Yahoo refused on their last fetch: an older row or a bare price stands
+   in for them (fetcher._keep_last_good), or nothing at all. */
+const notAnswered = () => DATA.filter(r => r && (r.error || r.kept_from || r.partial)).map(r => r.symbol);
+function toastNotAnswered() {
+  const n = notAnswered();
+  if (n.length) toast(`Yahoo didn't answer for ${n.length > 4 ? `${n.length} of ${DATA.length} companies` : n.join(", ")}. Their last data stays on screen.`);
+}
 function statusHtml(name, when, stale) {
   const label = stampLabel(when);
   const d = new Date(when);
   const today = !isNaN(d) && d.toDateString() === new Date().toDateString();
+  // Prices are brought up to date on opening a portfolio; the company data
+  // (fundamentals, analysts) is from the last whole fetch.
+  const view = VIEWS[name], whole = view?.prices_at ? new Date(view.saved_at) : null;
+  const notes = [`Last updated ${d.toLocaleString()}`];
+  if (whole && !isNaN(whole)) notes.push(`Company data from ${whole.toLocaleString()}`);
+  const held = notAnswered();
+  if (held.length) notes.push(`Yahoo didn't answer for ${held.join(", ")}: showing the last data it gave`);
   const pill = label
-    ? `<span class="status-when${today && !stale ? "" : " old"}" title="Last updated ${escapeHtml(d.toLocaleString())}"><span class="status-dot"></span>${escapeHtml(label)}</span>`
+    ? `<span class="status-when${today && !stale ? "" : " old"}" title="${escapeHtml(notes.join("\n"))}"><span class="status-dot"></span>${escapeHtml(label)}</span>`
     : "";
   return `<span class="status-name">${escapeHtml(viewLabel(name))}</span>${pill}${stale ? `<span class="status-stale">stale</span>` : ""}`;
 }
@@ -6606,8 +6620,10 @@ function weightsForMode(mode) {
   if (mode === "custom") return STATE.customWeights || capWeightsOf(rows);
   if (mode === "book") {
     // Today's market values from the book, renormalised over the loaded rows.
+    // Before the book has answered: those of its last saved analytics.
+    const held = BOOK.weights || currentAnalyticsMap()[analyticsCacheKey("book", STATE.period)]?.weights_applied;
     const out = {}; let total = 0;
-    for (const r of rows) { const w = Math.max(0, Number(BOOK.weights?.[r.symbol] || 0)); out[r.symbol] = w; total += w; }
+    for (const r of rows) { const w = Math.max(0, Number(held?.[r.symbol] || 0)); out[r.symbol] = w; total += w; }
     if (total <= 0) return capWeightsOf(rows);
     for (const k of Object.keys(out)) out[k] /= total;
     return out;
@@ -6712,7 +6728,7 @@ function invalidateAnalyticsForTab(name) {
   // numbers after a quotes refresh. Fire-and-forget — a network blip here
   // only means we keep showing the old cached payload, which is fine.
   if (name && name !== AD_HOC_KEY) {
-    fetch(`/api/analytics-cache?view=${encodeURIComponent(name)}`, {method: "DELETE"}).catch(() => {});
+    return fetch(`/api/analytics-cache?view=${encodeURIComponent(name)}`, {method: "DELETE"}).catch(() => {});
   }
 }
 
@@ -6793,12 +6809,40 @@ function upsertDataRow(row) {
   const i = row && row.symbol ? DATA.findIndex(r => r.symbol === row.symbol) : -1;
   if (i >= 0) {
     const prev = DATA[i];
+    if (row.error && !prev.error) return;   // a failed fetch never erases a row
     if (prev && row.model_price == null && prev.model_price != null) {
       row.model_price = prev.model_price; row.model_mu = prev.model_mu;
       if (!row.beta_meta) { row.beta_meta = prev.beta_meta; row.beta = prev.beta; }
     }
     DATA[i] = row;
   } else DATA.push(row);
+}
+
+/* Prices from one download, ahead of the rows themselves: onto the rows on
+   screen, or as a row with only its price until the whole one lands. */
+function patchPrices(rows) {
+  for (const p of rows || []) {
+    const i = DATA.findIndex(r => r.symbol === p.symbol);
+    if (i >= 0 && !DATA[i].error) DATA[i] = { ...DATA[i], ...p };
+    else upsertDataRow({ ...p, partial: true });
+  }
+}
+
+/* One callback per line of a streamed answer (NDJSON). */
+async function eachLine(resp, onMsg) {
+  const reader = resp.body.getReader(), dec = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line && onMsg(JSON.parse(line)) === false) { reader.cancel().catch(() => {}); return; }
+    }
+  }
 }
 
 async function build(opts) {
@@ -6813,8 +6857,9 @@ async function build(opts) {
   $("#refresh").disabled = true;
   $("#status").innerHTML = lcHtml("resolving symbols", {bar: true, meta: `0·${entries.length}`});
   showProgress(2);
-  DATA = [];
-  render();
+  // The rows on screen stay until their new ones land: an empty table while
+  // Yahoo is slow reads as lost data. Another tab's rows never do.
+  if (opts.clear) { DATA = []; render(); }
 
   let total = entries.length;
   let done = 0;
@@ -6862,6 +6907,12 @@ async function build(opts) {
         if (msg.type === "start") {
           total = msg.total || total;
           showProgress(3);
+          const now = new Set(msg.symbols || []);
+          DATA = DATA.filter(r => now.has(r.symbol));
+          scheduleRender();
+        } else if (msg.type === "prices") {
+          patchPrices(msg.rows);
+          scheduleRender();
         } else if (msg.type === "row") {
           done = msg.done || (done + 1);
           upsertDataRow(msg.row);
@@ -6876,10 +6927,11 @@ async function build(opts) {
       }
     }
     if (!sawDone) flushRender();  // final sorted render if the stream ended without a "done" line
-    $("#status").innerHTML = statusHtml(targetName, new Date());
+    toastNotAnswered();
     // Persist this build as a view under the tab it was built for (or ad-hoc).
     await persistView(targetName, raw, DATA);
     if (gen !== BUILD_GEN) return;
+    $("#status").innerHTML = statusHtml(targetName, new Date());
     STATE.customWeights = null;  // new build — drop stale custom weights
     if (STATE.mode === "custom") STATE.mode = "cap";
     // Refresh per-portfolio presets — a brand-new build may have just
@@ -6938,6 +6990,9 @@ async function loadAllAtStartup() {
   if (LAST_VIEW && wiHidden(LAST_VIEW)) LAST_VIEW = BOOK.symbols.length ? BOOK_KEY : null;  // its book isn't showing
   if (LAST_VIEW && (viewIsBook(LAST_VIEW) ? BOOK.symbols.length : (VIEWS[LAST_VIEW] || WATCHLISTS[LAST_VIEW]))) {
     await activateTab(LAST_VIEW, {silent: true});
+    // The warm-ups below ask Yahoo too: after the open portfolio has its
+    // prices and figures, not beside them.
+    await STATE.opening;
   } else {
     // No prior view — show the editor in ad-hoc mode but keep the panel closed.
     STATE.activeView = null;
@@ -7034,14 +7089,26 @@ async function loadBookSymbols() {
   try { BOOK.symbols = (await (await fetch("/api/investments/symbols")).json()).symbols || []; }
   catch (e) { BOOK.symbols = []; }
 }
+/* The book's weights as of its last saved page, at once; today's follow
+   (bookLoadWeights). Yesterday's weights belong beside yesterday's prices. */
+async function bookSavedWeights() {
+  if (!INV.book) {
+    if (!INV.loading) invLoad();
+    // No saved page (a book that can't be totalled is never saved): the rows
+    // don't wait for a new one.
+    await Promise.race([INV.first, new Promise(r => setTimeout(r, 700))]);
+  }
+  // No answer isn't an empty book: its symbols stay as they were.
+  if (INV.book && !INV.book.error) bookTabSync({quiet: true});
+}
 async function bookLoadWeights() {
   // Share My Investments' own load (one request at launch, not two racing:
   // the second used to discard the first's answer). A saved page is not
-  // enough: the book tab's weights wait for today's prices.
+  // enough for the analytics: they wait for today's prices.
   if (!INV.book || INV.book.empty == null || INV.book.stale) {
     try { await (INV.loading || invLoad()); } catch (e) { return; }
   }
-  bookTabSync({quiet: true});
+  if (INV.book && !INV.book.error) bookTabSync({quiet: true});
 }
 /* Keep the book pill in step with My Investments after any change there. */
 function bookTabSync(opts) {
@@ -7088,6 +7155,7 @@ async function activateTab(name, opts) {
     hideProgress(); $("#refresh").disabled = false;
   }
   STATE.activeView = name;
+  STATE.opening = null;
   STATE.customWeights = null;
   WI.changesOpen = false;
   // Keep STATE.analyticsByTab[*] across switches — re-visiting paints from memory.
@@ -7096,18 +7164,15 @@ async function activateTab(name, opts) {
   // saved active preset, or "cap"). Without this reset a leaked equal/preset
   // mode could survive into a tab that has no such preset.
   STATE.mode = "cap";
-  if (viewIsBook(name)) await bookLoadWeights();
+  // Everything here is read from this computer, so the saved table is on
+  // screen at once; Yahoo is asked after it (openedTab).
+  if (viewIsBook(name)) await bookSavedWeights();
   if (stale()) return;
   // Switching tabs swaps the per-portfolio preset list, and loadPresetsForView
   // (restoreMode) restores this tab's own active preset so the user's last
-  // selection persists across sessions.
-  await loadPresetsForView(name, {restoreMode: true});
-  if (stale()) return;
-  // Seed the in-memory analytics map from disk so reopening a portfolio
-  // hydrates the Rating Distribution panel without re-fetching from
-  // yfinance. requestAnalytics() will still kick off in the cached-rows
-  // branch below, but its cache-hit path will take the disk seed.
-  await loadAnalyticsCacheForView(name);
+  // selection persists across sessions. The analytics saved on disk seed the
+  // in-memory map, so the panel paints without waiting for new ones.
+  await Promise.all([loadPresetsForView(name, {restoreMode: true}), loadAnalyticsCacheForView(name)]);
   if (stale()) return;
   renderModeBar();
   renderTabs();
@@ -7129,11 +7194,11 @@ async function activateTab(name, opts) {
         // DATA just landed — refresh the weights row so the Weight Center button appears
         // and the active preset paints with the correct active state.
         renderModeBar();
-        $("#status").innerHTML = statusHtml(name, view.saved_at, view.stale);
+        $("#status").innerHTML = statusHtml(name, view.prices_at || view.saved_at, view.stale);
         // Changed constituents wait for Refresh (it is red); only rows saved
         // before a new column existed rebuild by themselves.
         renderEditorMeta();
-        const needsColumnRefresh = DATA.some(r => r && !r.error && r.rating_dist === undefined);
+        const needsColumnRefresh = DATA.some(r => r && !r.error && !r.partial && r.rating_dist === undefined);
         if (viewIsBook(name) && refreshNeeded()) {
           await build({keepPanelOpen: true});  // the book changed: follow it, no red Refresh
         } else if (needsColumnRefresh && !refreshNeeded()) {
@@ -7145,19 +7210,64 @@ async function activateTab(name, opts) {
           // cache as soon as a portfolio tab is reopened so the user does not
           // need to manually refresh or open the News panel first.
           warmNewsSentiment();
-          requestAnalytics();
+          STATE.opening = openedTab(name, stale);
         }
         await fetch("/api/last-view", {method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({name})});
         return;
       }
     } catch (e) { /* fall through */ }
   }
-  if (viewIsBook(name) && ENTRIES) { await build({keepPanelOpen: true}); return; }
+  if (viewIsBook(name) && ENTRIES) { await build({keepPanelOpen: true, clear: true}); return; }
   // No cached rows yet — clear the table, prompt user.
   DATA = []; render();
   $("#pf-analytics-body").innerHTML = `<div class="pf-empty">Press <b>Refresh</b> to load this portfolio.</div>`;
   $("#status").innerHTML = `<span class="status-name">${escapeHtml(viewLabel(name))}</span>`;
   await fetch("/api/last-view", {method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({name})});
+}
+
+/* A portfolio just painted from its saved rows: bring its prices up to date
+   when they are older than the server's half-hour cache, then its analytics.
+   The saved figures stay on screen until the new ones replace them. */
+const PRICES_OLD_MS = 30 * 60000;
+async function openedTab(name, stale) {
+  const at = Date.parse(VIEWS[name]?.prices_at || VIEWS[name]?.saved_at || 0);
+  const old = !(Date.now() - at < PRICES_OLD_MS);
+  const isBook = viewIsBook(name);
+  if (!old && !isBook) return requestAnalytics();
+  STATE.analytics = currentAnalyticsMap()[analyticsCacheKey(STATE.mode, STATE.period)] || null;
+  STATE.analyticsLoading = true;
+  paintAnalytics();
+  let healed = null;
+  const prices = old ? updatePrices(name, stale) : null;
+  if (isBook) await bookLoadWeights();
+  if (prices) healed = await prices;
+  if (stale() || BUILD_STREAMING) return;
+  await requestAnalytics({ replace: !!healed });
+}
+
+/* Today's prices on the saved rows, then the rows that needed a whole fetch
+   (/api/view-prices). True when Yahoo answered; otherwise the saved rows stay,
+   and the status says they couldn't be updated. */
+async function updatePrices(name, stale) {
+  const st = $("#status"), view = VIEWS[name];
+  st.innerHTML = statusHtml(name, view.prices_at || view.saved_at) + `<span class="status-stale">updating prices…</span>`;
+  const over = () => stale() || BUILD_STREAMING;   // another tab, or a Refresh: its rows are newer
+  let at = null;
+  try {
+    const r = await fetch("/api/view-prices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    await eachLine(r, msg => {
+      if (over()) return false;
+      (msg.rows || (msg.row ? [msg.row] : [])).forEach(upsertDataRow);
+      if (msg.type === "done") at = msg.prices_at;
+      else if (msg.rows?.length || msg.row) { render(); requestModelPrices(); }
+    });
+  } catch (e) { /* the saved rows stay */ }
+  if (over()) return false;
+  if (at && VIEWS[name]) VIEWS[name].prices_at = at;
+  st.innerHTML = statusHtml(name, at || view.prices_at || view.saved_at, view.stale)
+    + (at ? "" : `<span class="status-stale" title="Yahoo didn't answer. Press Refresh to try again.">prices not updated</span>`);
+  return !!at;
 }
 
 function viewLabel(name) {
@@ -7780,7 +7890,10 @@ async function requestAnalytics(opts) {
   const period = STATE.period;
   const mode = STATE.mode;
   const key = analyticsCacheKey(mode, period);
-  const tabMap = currentAnalyticsMap();
+  let tabMap = currentAnalyticsMap();
+  // `replace`: new prices under figures already on screen (openedTab). They
+  // stay until the new ones land, and if those never do.
+  if (opts.replace) opts = { ...opts, force: true };
 
   // Cache hit → instant. A payload cached in an older shape (no `benchmarks`)
   // paints from cache immediately but falls through to a silent live fetch that
@@ -7818,7 +7931,7 @@ async function requestAnalytics(opts) {
   // matches the mode id so analyticsCacheKey lines up server↔client.
   const wsets = {};
   function maybeRequest(modeKey) {
-    if (!tabMap[analyticsCacheKey(modeKey, period)]) {
+    if (opts.replace || !tabMap[analyticsCacheKey(modeKey, period)]) {
       wsets[modeKey] = weightsForMode(modeKey);
     }
   }
@@ -7839,6 +7952,11 @@ async function requestAnalytics(opts) {
     if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
     if (d.error) throw new Error(d.error);
     const results = d.results || {};
+    if (opts.replace) {  // the other periods' saved figures are from the old prices too
+      await invalidateAnalyticsForTab(STATE.activeView);
+      if (reqId !== _analyticsReqId) return;
+      tabMap = currentAnalyticsMap();
+    }
     for (const k of Object.keys(results)) {
       const cacheK = analyticsCacheKey(k, period);
       tabMap[cacheK] = results[k];
@@ -7850,7 +7968,7 @@ async function requestAnalytics(opts) {
     // On a silent backfill the cached panel is already on screen; a fetch
     // failure (yfinance rate-limit / network blip) must LEAVE it intact rather
     // than wiping it with an error — on every reopen, until a fetch succeeds.
-    if (!backfill) STATE.analytics = {error: e.message};
+    if (!backfill && !(opts.replace && STATE.analytics)) STATE.analytics = {error: e.message};
   } finally {
     if (reqId === _analyticsReqId) { STATE.analyticsLoading = false; _analyticsAsking = false; _analyticsSettled = settle; }
     paintAnalytics();
@@ -11249,8 +11367,12 @@ function rfHandle(msg) {
       if (msg.state === "end" && msg.phase === "news") REFRESH.newsEnd = msg;
       if (msg.state === "end" && msg.view) REFRESH.touchedViews.add(msg.view);
       if (msg.state === "end" && msg.reason === "degraded") {
+        REFRESH.degraded = true;
         toast(`${msg.view === BOOK_KEY ? "Your holdings" : msg.view}: ${msg.failed} of ${msg.ok + msg.failed} symbols failed — kept the previous data.`);
       }
+      break;
+    case "prices":
+      if (rfViewIsActive(msg.view) && !BUILD_STREAMING) { patchPrices(msg.rows); rfScheduleRender(); }
       break;
     case "item":
       if (msg.phase === "quotes") {
@@ -11376,6 +11498,10 @@ async function rfFinish(state) {
         const d = await fetch(`/api/views/${encodeURIComponent(STATE.activeView)}`).then(r => r.json());
         if (d.view && Array.isArray(d.view.rows) && !BUILD_STREAMING) { DATA = d.view.rows; render(); }
       } catch (e) { /* keep the patched rows */ }
+      // A refresh Yahoo mostly refused was not saved: the stamp says so.
+      const v = VIEWS[STATE.activeView];
+      if (v) $("#status").innerHTML = statusHtml(STATE.activeView, v.prices_at || v.saved_at, v.stale);
+      if (!REFRESH.degraded) toastNotAnswered();
       invalidateAnalyticsForTab(STATE.activeView);
       requestAnalytics({force: true});
     }
@@ -11385,6 +11511,7 @@ async function rfFinish(state) {
     if (document.body.dataset.page === "investments") invLoad();
   }
   REFRESH.touchedViews.clear();
+  REFRESH.degraded = false;
 }
 
 async function nsReloadTape() {
@@ -17089,12 +17216,14 @@ async function invLoad() {
   const host = $("#inv-page");
   const seq = ++INV.seq, q = "/api/investments?ccy=" + encodeURIComponent(FX_QUOTE);
   const visible = host && !host.classList.contains("hidden");
+  let first;
+  INV.first = new Promise(r => { first = r; });   // a page, saved or fresh, is there
   const run = (async () => {
     const fresh = fetch(q).then(r => r.ok ? r.json() : { empty: true, error: true }).catch(() => ({ empty: true, error: true }));
     if (!INV.book) {
       try {
         const c = await (await fetch(q + "&cached=1")).json();
-        if (c && !c.nocache && !booksOther(c) && seq === INV.seq && !INV.book) { INV.book = c; invRender(); }
+        if (c && !c.nocache && !booksOther(c) && seq === INV.seq && !INV.book) { INV.book = c; first(); invRender(); }
       } catch (e) { /* no saved page: wait for the fresh one */ }
       if (!INV.book && visible) host.innerHTML = `<div class="inv-loading">Reading your prices…</div>`;
     }
@@ -17115,7 +17244,7 @@ async function invLoad() {
     invRecapLoad();
   })();
   INV.loading = run;
-  try { await run; } finally { if (INV.loading === run) INV.loading = null; }
+  try { await run; } finally { first(); if (INV.loading === run) INV.loading = null; }
 }
 
 /* A holding whose split history Yahoo hasn't sent yet is left out of the

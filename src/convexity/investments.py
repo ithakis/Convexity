@@ -423,7 +423,7 @@ def refresh_market(symbols: list[str], *, progress=None, cancel=None, chunk: int
     chunks (the topbar Refresh on My Investments). Each chunk reports
     ``progress(chunk, done, total)``; ``cancel`` (an Event) is checked
     between chunks. Never touches the book file."""
-    from convexity import cache
+    from convexity import cache, price_store
 
     _PAGE_MEMO.clear()  # the page recomputes with what this fetches
     raw = _load() or _new_book()
@@ -436,6 +436,7 @@ def refresh_market(symbols: list[str], *, progress=None, cancel=None, chunk: int
         cache._DIVIDENDS_CACHE.pop(s, None)
         _SPLITS.pop(s, None)
         _QCCY.pop(s, None)
+    price_store.expire(drop)
     for key in [k for k in cache._FX_CCY_HIST_CACHE if k.endswith("|max")]:
         cache._FX_CCY_HIST_CACHE.pop(key, None)
     done = 0

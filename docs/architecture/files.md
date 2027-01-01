@@ -23,6 +23,8 @@
 │   ├── mpt.py                   ← Optimization primitives: Black-Litterman + mean-CVaR numba solver — §12
 │   ├── persistence.py           ← JSON CRUD for views/watchlists/presets/MPT runs/column views — §4
 │   ├── cache.py                 ← Process-global TTL cache dicts shared across modules
+│   ├── price_store.py           ← Daily prices on disk (prices.sqlite): a launch fetches the last month, not years — §4
+│   ├── yahoo.py                 ← THE way to call yf.download: on yfinance's own session — §4
 │   ├── logbuf.py                ← stdout/stderr tee → ring buffer behind /api/logs (Settings → Logs) — §16
 │   ├── jobs.py                  ← background refresh job registry (single-flight, cancellable, replayable) — §17
 │   ├── background.py            ← Scheduler (one thread per hidden background job) + submit/busy helpers over jobs.py; used by long_run, news_watch, event_study, notify — §17
@@ -95,6 +97,7 @@ overrides it):
 ~/Library/Application Support/Convexity/   (macOS; Windows %APPDATA%\Convexity\, Linux $XDG_DATA_HOME/convexity/)
 ├── config.json                 ← API keys {finnhub_api_key, nvidia_api_key}, 0600 — written by Settings → API keys (keys.py)
 ├── symbol_db.sqlite            ← The downloaded symbol pack, as SQLite (weekly) — §6
+├── prices.sqlite               ← Daily prices already downloaded (price_store.py; a cache, market data only)
 ├── state/
 │   ├── views.json              ← Per-portfolio cached rows + metadata + weight presets
 │   ├── watchlists.json         ← Per-portfolio entries strings

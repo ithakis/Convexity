@@ -39,7 +39,7 @@ from typing import Any
 
 from rapidfuzz import fuzz as _fuzz
 
-from convexity import paths
+from convexity import paths, yahoo
 from convexity.helpers import (
     _FH_LIMITER,
     _MAX_RETRIES,
@@ -731,12 +731,10 @@ def _market_tape_context() -> tuple[str, list[dict]]:
     can color each return by magnitude. Free via yfinance; any failure returns
     ("", []) and the prompt simply omits the block."""
     try:
-        import yfinance as yf
-
         parts: list[str] = []
         items: list[dict] = []
         labels = {"SPY": "S&P 500 ETF", "QQQ": "Nasdaq-100 ETF", "^TNX": "US 10Y yield (x10 bp)"}
-        data = yf.download(
+        data = yahoo.download(
             list(labels), period="5d", interval="1d", progress=False, auto_adjust=True
         )["Close"]
         for sym, label in labels.items():

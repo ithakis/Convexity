@@ -74,8 +74,14 @@ def _bulk_close_get_cached(sym: str, period_yf: str):
     return ser
 
 
-def _bulk_close_put(sym: str, period_yf: str, ser) -> None:
-    _BULK_CLOSE_CACHE[(sym, period_yf)] = (time.time(), ser)
+def _bulk_close_put(sym: str, period_yf: str, ser, at: float | None = None) -> None:
+    """``at``: when these were asked of Yahoo, when that wasn't just now."""
+    _BULK_CLOSE_CACHE[(sym, period_yf)] = (time.time() if at is None else at, ser)
+
+
+# Symbols whose closes come from the disk because Yahoo didn't answer
+# (analytics._bulk_close) -> the last date they have. Analytics says so.
+STALE_CLOSES: dict[tuple[str, str], str] = {}
 
 
 # Dividends per symbol (ex-date -> amount per current share, quote unit), kept

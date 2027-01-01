@@ -30,6 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from convexity import price_store
 from convexity.helpers import (
     _FH_LIMITER,
     Cancelled,
@@ -57,6 +58,12 @@ _FH_CACHE: dict[str, tuple[float, float, Any]] = {}
 _MISS = object()
 _NEG_TTL = 1800.0
 
+# Insider and rating figures are monthly, and the free plan allows 60 calls a
+# minute at two per row: asked again on every launch they held a 40-name build
+# back by over a minute. Kept on disk for a day (price_store.py).
+_MONTHLY = ("insider|", "rec|")
+_DISK_TTL = 86400.0
+
 
 def reload_keys() -> None:
     """Re-read the key after Settings -> API keys changed it (it used to be
@@ -72,16 +79,18 @@ def reload_keys() -> None:
 def _fh_get(key: str):
     hit = _FH_CACHE.get(key)
     if hit is None:
-        return None
+        return price_store.fact(f"finnhub|{key}", _DISK_TTL) if key.startswith(_MONTHLY) else None
     ts, ttl, val = hit
     if time.time() - ts > ttl:
         _FH_CACHE.pop(key, None)
-        return None
+        return _fh_get(key)
     return val
 
 
 def _fh_put(key: str, val: Any, ttl: float) -> None:
     _FH_CACHE[key] = (time.time(), ttl, val)
+    if val is not _MISS and key.startswith(_MONTHLY):
+        price_store.put_fact(f"finnhub|{key}", val)
 
 
 def _fh_call(
