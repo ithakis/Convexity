@@ -59,6 +59,8 @@ FIELDS: dict[str, tuple] = {
     "net_debt_ebitda": ("Net debt / EBITDA", "x", "netdebtebitda.lasttwelvemonths", 1, None, 1, "net debt/ebitda|net debt to ebitda"),
     "current_ratio": ("Current ratio", "x", "currentratio.lasttwelvemonths", 1, "currentRatio", 1, "current ratio|cr"),
     "quick_ratio": ("Quick ratio", "x", "quickratio.lasttwelvemonths", 1, "quickRatio", 1, "quick ratio"),
+    # Millions of the company's own reporting currency, on both sides: for its sign, not for comparing sizes.
+    "fcf": ("Free cash flow (m)", "m", "leveredfreecashflow.lasttwelvemonths", 1e6, "freeCashflow", 1e-6, "fcf|free cash flow|free cashflow"),
     "roe": ("ROE", "%", "returnonequity.lasttwelvemonths", 1, "returnOnEquity", 100, "roe|return on equity"),
     "roa": ("ROA", "%", "returnonassets.lasttwelvemonths", 1, "returnOnAssets", 100, "roa|return on assets"),
     "gross_margin": ("Gross margin", "%", "grossprofitmargin.lasttwelvemonths", 1, "grossMargins", 100, "gross margin|gross margins|gross profit margin"),

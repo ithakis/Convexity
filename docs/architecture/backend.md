@@ -2453,8 +2453,8 @@ the page shows it as chips, every search prints one `[search]` line.
   questions with an answer key; figures are checked against Yahoo at run time),
   and `scripts/eval_agent_model.py` whether a model can call tools in a loop.
   **Names first, figures after** (2027-01-01): matching a name is local and
-  takes well under a second, but the card figures wait on Yahoo `.info` (14 to
-  16 s for a page, twice, on the owner's Mac). `search.suggest` ({typing: true})
+  takes well under a second, but the card figures wait on Yahoo `.info`
+  (about 1 s a page, 14 to 16 s on a slow day, on the owner's Mac). `search.suggest` ({typing: true})
   answers while the user types and never leaves the computer, `{figures: false}`
   returns the results without figures, and `{query, fill: [tickers]}` fetches
   them. `_plan` is the one place that decides whether a text needs the AI.

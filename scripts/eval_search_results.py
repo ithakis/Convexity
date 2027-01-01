@@ -11,7 +11,9 @@ itself: it is printed, for a person to judge.
 Needs NVIDIA_API_KEY in the environment (CLAUDE.md §3) and a temp
 CONVEXITY_HOME with the symbol pack installed:
 
-    CONVEXITY_HOME=<temp home> NVIDIA_API_KEY=... uv run python scripts/eval_search_results.py [words in a question]
+    CONVEXITY_HOME=<temp home> NVIDIA_API_KEY=... uv run python scripts/eval_search_results.py [--agent] [words in a question]
+
+With --agent the search agent (agent.py) answers instead of the plain search.
 """
 
 import sys
@@ -19,6 +21,7 @@ import time
 
 import yfinance as yf
 
+from convexity import agent
 from convexity import search as s
 from convexity import symbol_db as sdb
 
@@ -86,9 +89,20 @@ def groups(tickers: str) -> dict[int, str]:
     return out
 
 
-def check(text: str, must: str, never: str, figures, memo: dict) -> tuple[bool, float, int]:
+def by_agent(text: str) -> dict:
+    steps = []
+    got = agent.find(text, lambda e: steps.append(f"{e['s']:.0f}s {e['text']}"))
+    if got is None:
+        got = {"cards": [], "notes": ["the agent did not finish"]}
+    return {"results": got["cards"][:SHOWN], "total": len(got["cards"]),
+            "warnings": steps, "notes": got["notes"]}  # fmt: skip
+
+
+def check(
+    text: str, must: str, never: str, figures, memo: dict, use_agent: bool
+) -> tuple[bool, float, int]:
     t0 = time.time()
-    r = s.run(s.parse(text), limit=SHOWN)
+    r = by_agent(text) if use_agent else s.run(s.parse(text), limit=SHOWN)
     took = time.time() - t0
     results = {c["group"]: c["ticker"] for c in r["results"]}
     verdict = {g: figures_ok(t, figures, memo) for g, t in results.items()}
@@ -118,12 +132,13 @@ def main() -> int:
     if not sdb.status()["installed"]:
         print("The symbol pack is not installed.")
         return 2
-    only, memo = " ".join(sys.argv[1:]).lower(), {}
+    use_agent = "--agent" in sys.argv
+    only, memo = " ".join(a for a in sys.argv[1:] if a != "--agent").lower(), {}
     cases = [c for c in CASES if only in c[0].lower()]
     if not cases:
         print(f"No question contains {only!r}.")
         return 2
-    scores = [check(*c, memo) for c in cases]
+    scores = [check(*c, memo, use_agent) for c in cases]
     passed = sum(g for g, _, _ in scores)
     print(f"\n{passed}/{len(scores)} questions passed, "
           f"{sum(f for _, f, _ in scores) / len(scores):.0%} of the expected companies found, "
