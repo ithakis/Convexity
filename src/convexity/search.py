@@ -664,6 +664,11 @@ def _brief(q: dict) -> dict:
     }
 
 
+# Words no company name has in the middle of it: the text is a sentence, and
+# matching it against every name would cost a second per pause in the typing.
+_SENTENCE = re.compile(r"\w\s+(that|with|who|whose|which|where|if|should|could)\s+\w", re.IGNORECASE)
+
+
 def _plan(text: str) -> tuple[dict, list[str], bool]:
     """What the rules make of the text, the words they could not use, and
     whether it takes the AI: a phrase is left over, it reads as a theme, or
@@ -695,7 +700,8 @@ def _plan(text: str) -> tuple[dict, list[str], bool]:
         # best-matched The TJX Companies at 79.5 and was shown as a name. A
         # real name or a typo of one scores 85+ ("tjx companies" 100, "novo
         # nordsk" 89.7, "microsft" 88.1); single words stay name lookups.
-        top = sdb.lookup(q["text"], limit=1)
+        sentence = _SENTENCE.search(q["text"])
+        top = [] if sentence else sdb.lookup(q["text"], limit=1)
         needs_ai = len(q["text"].split()) >= 2 and (not top or top[0].score < _SURE)
     return q, left, needs_ai
 
@@ -810,7 +816,7 @@ def run(q: dict, offset: int = 0, limit: int = _TOP_N, figures: bool = True) -> 
     print(f"[search] {q['text']!r} engine={q['engine']} kind={q['kind']} query={json.dumps(_brief(q))}"
           f" results={len(base)} {time.time() - t0:.1f}s (values {time.time() - t1:.1f}s)", flush=True)  # fmt: skip
     return {"query": q, "chips": _chips(q), "results": page, "total": len(base),
-            "offset": offset, "warnings": warnings, "notes": q["notes"], "fields": _LABELS}  # fmt: skip
+            "offset": offset, "warnings": warnings, "notes": q["notes"], "fields": _LABELS, "ai": ai_available()}  # fmt: skip
 
 
 _LABELS = {k: v[:2] for k, v in FIELDS.items()}  # the page formats values with these
@@ -1432,16 +1438,16 @@ def search(
 def suggest(text: str) -> dict:
     """What the box shows while the user types: how Enter would search
     (`mode`: name, list, screen, or ask for the AI) and, for a name, its best
-    matches. Nothing here leaves the computer."""
+    matches in the shape of `run`. Nothing here leaves the computer."""
     q, _left, needs_ai = _plan(text)
-    if needs_ai and ai_available():
-        return {"mode": "ask", "results": []}
-    if q["kind"] != "name":
-        return {"mode": q["kind"], "results": []}
+    mode = "ask" if needs_ai and ai_available() else q["kind"]
+    if mode != "name":
+        return {"mode": mode, "results": []}
     hits = sdb.lookup(q["text"], limit=_TOP_N)
     typed = q["text"].strip().upper()
     cards = [_card(h, keep=h.ticker == typed) for h in hits if h.score >= hits[0].score - 15]
-    return {"mode": "name", "results": cards}
+    return {"mode": "name", "query": q, "chips": [], "results": cards, "total": len(cards), "offset": 0,
+            "warnings": [], "notes": [], "fields": _LABELS, "ai": ai_available()}  # fmt: skip
 
 
 def fill(query: dict, tickers: list) -> dict:

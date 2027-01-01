@@ -41,33 +41,121 @@ for (const id of ["refresh", "export"]) {
 const CO = {query: null, chips: [], fields: {}, results: [], total: 0,
             picked: new Map(), choice: {}, editing: null};
 
+const coPost = (body) => fetch("/api/search", {
+  method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body),
+});
+
+/* Three ways to an answer. Typing shows matching names from this computer
+   (coType). Enter runs the plain search (coSearch), or the AI agent when the
+   server says the text needs it (coAsk): the button turns purple first. */
 async function coSearch(body) {
-  const seq = CO.seq = (CO.seq || 0) + 1;   // Clear, or a newer search, drops this answer
+  const seq = coBegin();
   const go = $("#co-go");
   go.disabled = true; go.textContent = "Searching…";
   try {
-    const r = await fetch("/api/search", {
-      method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(body),
-    });
+    const r = await coPost({...body, figures: false});
     const d = await r.json();
     if (CO.seq !== seq) return;
     if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
-    CO.picked.clear();
-    Object.assign(CO, {query: d.query, chips: d.chips, fields: d.fields || {}, results: d.results,
-                       total: d.total, choice: {}, editing: null, last: d});
-    // A pasted list is a decision already made: every new company starts
-    // picked, except a guess (the closest name to a part, not a sure match).
-    if (d.query.kind === "list") {
-      const held = coHeld();
-      d.results.forEach((c, i) => { if (!held.has(c.ticker) && c.match !== "guess") coPick(i, c.ticker, c.name); });
-    }
-    coRender();
+    coShow(d);
   } catch (e) {
-    toast("Search failed: " + e.message);
+    if (CO.seq === seq) toast("Search failed: " + e.message);
   } finally {
-    go.disabled = false; go.textContent = "Search";
+    if (CO.seq === seq) { go.disabled = false; coMode(""); }
+  }
+}
+
+// Clear, or a newer search, drops whatever is still on its way.
+function coBegin() {
+  clearTimeout(CO.typing); clearInterval(CO.clock);
+  CO.abort?.abort(); CO.abort = null;
+  $("#co-run").hidden = true;
+  $("#co-go").disabled = false;
+  return CO.seq = (CO.seq || 0) + 1;
+}
+
+function coMode(mode) {
+  $("#co-go").classList.toggle("ask", mode === "ask");
+  $("#co-go").textContent = mode === "ask" ? "Ask AI" : "Search";
+}
+
+function coShow(d, steps = []) {
+  CO.picked.clear();
+  Object.assign(CO, {query: d.query, chips: d.chips, fields: d.fields || {}, results: d.results,
+                     total: d.total, choice: {}, editing: null, last: d, steps});
+  // A pasted list is a decision already made: every new company starts
+  // picked, except a guess (the closest name to a part, not a sure match).
+  if (d.query.kind === "list") {
+    const held = coHeld();
+    d.results.forEach((c, i) => { if (!held.has(c.ticker) && c.match !== "guess") coPick(i, c.ticker, c.name); });
+  }
+  $("#co-how").open = false;
+  coRender();
+  // While the user types, only a pause asks Yahoo.
+  CO.typing = setTimeout(coFill, d.mode ? 350 : 0, CO.seq);
+}
+
+/* The names are shown at once; Yahoo's figures follow. */
+async function coFill(seq) {
+  const miss = CO.results.filter(c => !("perf_52w" in c.values));
+  if (!miss.length) return;
+  let values = {};
+  try {
+    const r = await coPost({query: CO.query, fill: miss.map(c => c.ticker)});
+    if (r.ok) values = (await r.json()).values;
+  } catch { /* the cards then show dashes */ }
+  if (CO.seq !== seq) return;
+  for (const c of miss) c.values = {perf_52w: null, ...c.values, ...values[c.ticker]};
+  coRender();
+}
+
+async function coType() {
+  const text = $("#co-q").value.trim(), seq = coBegin();
+  if (!text) { coClear(); return; }
+  try {
+    const r = await coPost({q: text, typing: true});
+    const d = await r.json();
+    if (CO.seq !== seq || !r.ok) return;
+    coMode(d.mode);
+    if (!d.results.length) { $("#co-out").hidden = true; return; }
+    coShow(d);
+  } catch { /* Enter still works, and says what is wrong */ }
+}
+
+async function coAsk(text) {
+  const seq = coBegin(), id = `${Date.now()}-${seq}`, steps = [];
+  const t0 = Date.now(), bar = $("#co-line"), clock = () => { $("#co-time").textContent = `${Math.floor((Date.now() - t0) / 1000)} s`; };
+  CO.asking = id; CO.abort = new AbortController();
+  coMode("ask");
+  $("#co-go").disabled = true;
+  $("#co-out").hidden = true; $("#co-run").hidden = false;
+  $("#co-step").textContent = "Reading your request";
+  $("#co-finish").disabled = false;
+  bar.firstElementChild.style.transform = "";
+  clock(); CO.clock = setInterval(clock, 500);
+  try {
+    const r = await fetch("/api/search", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({q: text, ask: true, id}), signal: CO.abort.signal,
+    });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    let out = null;
+    await ndjsonRead(r, (m) => {
+      if (CO.seq !== seq) return;
+      if (m.type === "error") throw new Error(m.error);
+      if (m.type === "result") { out = m; return; }
+      steps.push(m);
+      $("#co-step").textContent = m.text;
+      bar.firstElementChild.style.transform = `scaleX(${m.part})`;
+      bar.setAttribute("aria-valuenow", Math.round(m.part * 100));
+    });
+    if (CO.seq !== seq) return;
+    if (!out) throw new Error("the connection closed early");
+    coShow(out, steps);
+  } catch (e) {
+    if (CO.seq === seq) toast("Search failed: " + e.message);
+  } finally {
+    if (CO.seq === seq) { clearInterval(CO.clock); $("#co-run").hidden = true; $("#co-go").disabled = false; }
   }
 }
 
@@ -85,6 +173,7 @@ function coHeld() {
 function coFmt(k, v) {
   if (v == null || !isFinite(v)) return "—";
   const unit = (CO.fields[k] || [])[1];
+  if (unit === "m") return Math.round(v).toLocaleString("en-US");
   return unit === "%" ? (k === "perf_52w" && v > 0 ? "+" : "") + Number(v).toFixed(1) + "%" : Number(v).toFixed(2);
 }
 const coCap = (v) => v ? "$" + fmtCompactNum(v) : "—";
@@ -104,13 +193,13 @@ function coChipsHtml(editable) {
 }
 
 function coRender() {
-  const d = CO.last, q = CO.query;
+  const d = CO.last, q = CO.query, asked = q.kind === "agent";
   $("#co-out").hidden = false;
   $("#co-ai").hidden = q.engine !== "ai";
-  const kind = {name: "Name", screen: "Screen", theme: "Theme", list: "List"}[q.kind] || "";
+  const kind = {name: "Name", screen: "Screen", theme: "Theme", list: "List", agent: "AI"}[q.kind] || "";
   $("#co-chips").innerHTML = `<button type="button" class="co-clear">Clear</button>` +
     `<span class="co-kind">${kind} ·</span>` +
-    (CO.chips.length ? "" : `<span class="co-kind">${q.kind === "list" ? `${CO.total} found` : `closest matches to "${escapeHtml(q.text)}"`}</span>`) +
+    (CO.chips.length ? "" : `<span class="co-kind">${q.kind === "list" || asked ? `${CO.total} found` : `closest matches to "${escapeHtml(q.text)}"`}</span>`) +
     coChipsHtml(true);
   $("#co-msg").innerHTML = d.warnings.map(w => `<div class="warn">${escapeHtml(w)}</div>`).join("") +
     d.notes.map(n => `<div class="note">${escapeHtml(n)}</div>`).join("");
@@ -119,6 +208,9 @@ function coRender() {
   const more = $("#co-more");
   more.hidden = CO.total <= CO.results.length;
   more.textContent = `Show more (${CO.total})`;
+  $("#co-deep").hidden = asked || !(d.ai && ["name", "theme", "screen"].includes(q.kind));
+  $("#co-how").hidden = !CO.steps?.length;
+  $("#co-log").innerHTML = (CO.steps || []).filter(s => s.part < 1).map(s => `<li><time>${Math.round(s.s)} s</time><span>${escapeHtml(s.text)}</span></li>`).join("");
   coAddLabel($("#co-add"));
   coRenderEdit();
 }
@@ -129,15 +221,16 @@ function coAddLabel(btn) {
   btn.textContent = k ? `Add ${k} to ${viewLabel(STATE.activeView || AD_HOC_KEY)}` : "Add";
 }
 
+const WAIT = '<span class="wait"></span>';   // a figure still on its way
 function coCard(c, i, held) {
   const q = CO.query, tk = CO.choice[i] || c.ticker;
   const filtered = new Set(q.filters.map(f => f.field));
   const rows = [`<div class="co-kv"><span>Mkt cap</span><span>${coCap(c.mcap_usd)}</span></div>`,
-                `<div class="co-kv"><span>1Y</span>${coRet(c.values.perf_52w)}</div>`];
+                `<div class="co-kv"><span>1Y</span>${"perf_52w" in c.values ? coRet(c.values.perf_52w) : WAIT}</div>`];
   for (const k of coCrit(q)) {
     const v = c.values[k];
     // No .info figure: a criterion the screener already enforced shows a tick.
-    const shown = v == null && filtered.has(k) ? '<span class="ok">✓</span>' : coFmt(k, v);
+    const shown = !(k in c.values) && !("perf_52w" in c.values) ? WAIT : v == null && filtered.has(k) ? '<span class="ok">✓</span>' : coFmt(k, v);
     rows.push(`<div class="co-kv"><span>${escapeHtml((CO.fields[k] || [k])[0])}</span><span>${shown}</span></div>`);
   }
   // The listing shown (another one once the user switched), then the others.
@@ -151,6 +244,7 @@ function coCard(c, i, held) {
     <div class="co-name" title="${escapeHtml(c.name)}">${escapeHtml(shortName(c.name))}</div>
     <div class="co-tk">${escapeHtml([tk, shown.exchange_name].filter(Boolean).join(" · "))}</div>${rows.join("")}
     ${c.why ? `<div class="co-why">${escapeHtml(c.why)}</div>` : ""}
+    ${c.source ? `<div class="co-src">Source: ${escapeHtml(c.source)}</div>` : ""}
     ${c.match === "guess" ? `<div class="co-guess" data-tip="Not a sure match: check it is the company you meant before adding it">Closest match to “${escapeHtml(c.query || "")}”</div>` : ""}
     ${isHeld ? '<div class="co-sub">In this portfolio</div>' : ""}${alts}</div>`;
 }
@@ -320,17 +414,36 @@ async function coAdd() {
 }
 
 function coClear() {
-  CO.seq = (CO.seq || 0) + 1;
+  coBegin();
+  coMode("");
   CO.picked.clear(); CO.editing = null;
   $("#co-grid").innerHTML = "";
   $("#co-out").hidden = true;
   $("#co-ai").hidden = true;
 }
 
+// Enter before the typing check came back: ask it now.
+async function coEnter(text) {
+  const seq = coBegin();
+  let mode = "";
+  try { mode = (await (await coPost({q: text, typing: true})).json()).mode; } catch { /* coSearch reports it */ }
+  if (CO.seq !== seq) return;
+  if (mode === "ask") coAsk(text); else coSearch({q: text});
+}
+$("#co-q").addEventListener("input", () => {
+  coBegin();
+  CO.typing = setTimeout(coType, 120);
+});
+$("#co-deep").onclick = () => coAsk($("#co-q").value.trim());
+$("#co-finish").onclick = (e) => {
+  e.currentTarget.disabled = true;
+  $("#co-step").textContent = "Finishing with what it has";
+  coPost({finish: CO.asking});
+};
 $("#co-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = $("#co-q").value.trim();
-  if (text) coSearch({q: text});
+  if (text) coEnter(text);
   else coClear();   // an empty box + Enter dismisses the results (the old Close button)
 });
 // A one-line box turns pasted line breaks into spaces, so a column copied from
@@ -342,6 +455,7 @@ $("#co-q").addEventListener("paste", (e) => {
   const inp = e.currentTarget;
   const list = txt.split(/[\r\n\t]+/).map(t => t.trim()).filter(Boolean).join(", ");
   inp.setRangeText(list, inp.selectionStart, inp.selectionEnd, "end");
+  inp.form.requestSubmit();
 });
 $("#co-more").onclick = coFullOpen;
 $("#co-add").onclick = coAdd;

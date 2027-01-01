@@ -971,7 +971,13 @@ own crosshair. Rules that matter (owner feedback 2026-10-17 folded in):
   (`--amber-rgb`, `--on-amber`) defined in all three themes.
 
 ### Company search (`#co-search`, app.js "Company search")
-One box above the constituents posts to `/api/search` (backend.md §6). An
+One box above the constituents posts to `/api/search` (backend.md §6).
+Typing shows matching names after a 120 ms pause (`coType`, this computer
+only); Enter runs the plain search (`coSearch`) or the AI agent (`coAsk`), and
+the button turns purple ("Ask AI") before Enter when it will be the agent. The
+agent shows one progress line (`#co-run`), its steps stay under "How it found
+these". Names come first and figures follow (`coFill`). `CO.seq` drops every
+answer a newer search has overtaken. An
 "✦ AI" badge (`#co-ai`) sits left of the text when the model read the query;
 the chips row starts with the plain kind ("Screen ·"). The ranking's reason
 and the $1B floor are the rank chip's tooltip, never extra lines. Cards show

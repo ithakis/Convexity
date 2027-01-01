@@ -202,7 +202,10 @@ GitHub's side needs a GitHub Support request by the owner.
   Settings inputs are never prefilled and are emptied as soon as they are sent.
   Only `keys.py` writes `config.json`.
 - No new outbound hosts, CDNs, analytics or telemetry without asking (today:
-  Yahoo Finance, Finnhub, NVIDIA NIM, KaTeX CDN, stats.bis.org (policy rates,
+  Yahoo Finance, Finnhub, NVIDIA NIM, KaTeX CDN, api.tavily.com (the search
+  agent's web search: the request's words leave the computer) and
+  raw.githubusercontent.com (company descriptions, once, hash-pinned:
+  `company_text.py`), both approved 2027-01-01, stats.bis.org (policy rates,
   `options_density._policy_rates`, approved 2026-10-26), and GitHub Releases for the
   one-time model download — `model_fetch.py` — and the daily reference pack —
   `reference_pack.py`, §4 — plus the weekly symbol pack, `symbol_db.py`, §6;

@@ -2458,6 +2458,15 @@ the page shows it as chips, every search prints one `[search]` line.
   answers while the user types and never leaves the computer, `{figures: false}`
   returns the results without figures, and `{query, fill: [tickers]}` fetches
   them. `_plan` is the one place that decides whether a text needs the AI.
+  **The agent** (`agent.py`, 2027-01-01) answers what `_plan` calls "ask":
+  POST `{q, ask: true, id}` streams `{type: "step", part, text, s}` lines, then
+  a `result` in the shape of `run`; `{finish: id}` makes it answer with what it
+  has, and closing the connection drops it. Nemotron Ultra picks tools in a
+  loop (descriptions, web, screener, names, facts), at most 9 steps and 75 s.
+  The checks are code (`_settle`): a company needs a tool result behind it, its
+  ticker must belong to its name, and an unknown figure is not a pass. When the
+  agent gives up, the plain search answers and says so. After a change to its
+  prompt, tools or model run `scripts/eval_search_results.py --agent`.
   **The AI step is a hedged request** (`search._hedged_call`, 2026-10-22):
   the careful model (nemotron-3-ultra, 3–33 s) and the fast one (the News
   read's chain head, lightning-30b, ~2 s) are asked at once; the careful

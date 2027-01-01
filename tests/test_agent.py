@@ -61,6 +61,7 @@ def test_a_request_goes_through_tools_to_checked_companies(monkeypatch):
     got = agent.find("chips with positive free cash flow", events.append)
     assert [c["ticker"] for c in got["cards"]] == ["MSFT"]
     assert got["cards"][0]["values"]["fcf"] == 60000
+    assert got["cards"][0]["source"] == "company description"
     assert any("do not fit" in n and "NVIDIA" in n for n in got["notes"])
     parts = [e["part"] for e in events]
     assert parts == sorted(parts) and parts[-1] == 1 and all(e["text"] for e in events)
@@ -106,3 +107,21 @@ def test_a_broken_tool_or_call_does_not_end_the_search(monkeypatch):
 def test_a_model_that_never_answers_gives_up(monkeypatch):
     sent = script(monkeypatch, [LOOK])
     assert agent.find("anything") is None and len(sent) == agent.MAX_STEPS
+
+
+def test_finish_now_answers_with_what_it_has(monkeypatch):
+    sent = script(monkeypatch, [LOOK], [answer(("MSFT", "Microsoft"))])
+
+    def step(event):
+        if "Searching" in event["text"]:
+            assert agent.finish("s1")
+
+    out = agent.answer("cloud companies", "s1", step, None)
+    assert sent[1][1] == ["submit_answer"] and [c["ticker"] for c in out["results"]] == ["MSFT"]
+    assert not agent.finish("s1")  # over
+
+
+def test_the_plain_search_answers_when_the_agent_gives_up(monkeypatch):
+    monkeypatch.setattr(agent, "_ask", lambda *a: None)
+    out = agent.answer("microsoft", "s2", lambda e: None, None)
+    assert out["results"][0]["ticker"] == "MSFT" and "did not finish" in out["warnings"][0]

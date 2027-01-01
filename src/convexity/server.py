@@ -191,6 +191,32 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _ask_agent(self, text: str, search_id: str) -> None:
+        """NDJSON: {type: "step", part, text, s} lines, then {type: "result"}
+        or {type: "error"}. A reader that went away cancels the search."""
+        from convexity import agent
+        from convexity.helpers import Cancelled
+
+        gone, lock = threading.Event(), threading.Lock()
+
+        def send(msg: dict) -> None:
+            try:
+                with lock:  # tools that run side by side report side by side
+                    self.wfile.write(_safe_json(msg))
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                gone.set()
+
+        self._begin_ndjson()
+        try:
+            got = agent.answer(text, search_id, lambda e: send({"type": "step", **e}), gone)
+            send({"type": "result", **got})
+        except Cancelled:
+            return
+        except Exception as exc:
+            self._log_exception("/api/search", text[:200])
+            send({"type": "error", "error": f"{type(exc).__name__}: {exc}"})
+
     def _begin_ndjson(self) -> None:
         """Headers shared by every NDJSON streaming route."""
         self.send_response(200)
@@ -1771,6 +1797,8 @@ class Handler(BaseHTTPRequestHandler):
             # chip set (validated, never sent to the LLM), plus {offset}.
             # {typing} asks only for local matches, {figures: false} leaves the
             # card figures out, and {query, fill: [tickers]} fetches them.
+            # {q, ask, id} streams the AI agent's steps and then its answer
+            # (agent.py); {finish: id} makes it answer with what it has.
             from convexity import search
 
             try:
@@ -1782,6 +1810,13 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 if payload.get("typing"):
                     out = search.suggest(text)
+                elif payload.get("ask"):
+                    self._ask_agent(text, str(payload.get("id") or ""))
+                    return
+                elif payload.get("finish"):
+                    from convexity import agent
+
+                    out = {"ok": agent.finish(str(payload["finish"]))}
                 elif isinstance(payload.get("fill"), list):
                     out = search.fill(query or {}, payload["fill"])
                 else:

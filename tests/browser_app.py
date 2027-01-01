@@ -6,6 +6,7 @@ Prices are a seeded random walk per ticker that ends on a fixed level, so a
 page looks the same on every run. Prints its URL, then serves until killed.
 """
 
+import json
 import os
 import sys
 import threading
@@ -129,6 +130,24 @@ class _Nothing:
         return pd.DataFrame()
 
 
+def _scripted_agent() -> None:
+    """The company search agent with its model replaced by two fixed turns."""
+    from convexity import agent, company_text, search
+
+    company_text.build([{"symbol": "NVDA", "name": "NVIDIA", "summary": "Makes graphics chips."}])
+    turns = [("search_descriptions", {"phrases": ["graphics chips"]}),
+             ("submit_answer", {"companies": [{"ticker": "NVDA", "name": "NVIDIA", "why": "Makes the chips"}],
+                                "must_have": []})]  # fmt: skip
+
+    def ask(messages, *_):
+        name, args = turns[sum(m["role"] == "assistant" for m in messages)]
+        call = SimpleNamespace(name=name, arguments=json.dumps(args))
+        return SimpleNamespace(content="", tool_calls=[SimpleNamespace(id="1", function=call)])
+
+    search.ai_available = lambda: True
+    agent._ask = ask
+
+
 def main() -> None:
     if not os.environ.get("CONVEXITY_HOME"):
         sys.exit("Refusing to run: set CONVEXITY_HOME to a temp folder (never the real data).")
@@ -139,6 +158,8 @@ def main() -> None:
 
     install([[s, n, "stock", "NMS", "us", "Technology", "Software", 1e11, None, i, 1]
              for i, (s, n) in enumerate(NAME.items(), 1)])  # fmt: skip
+
+    _scripted_agent()
 
     httpd, port = server.start_server()
     print(f"READY http://127.0.0.1:{port}", flush=True)

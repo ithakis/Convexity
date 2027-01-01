@@ -131,12 +131,16 @@ def _row(h: sdb.Hit, **more) -> dict:
             "mcap_usd_bn": cap, **more}  # fmt: skip
 
 
+_PROFILE = "company description"
+
+
 class _Work:
     """One request: what the tools have returned, and the line on screen."""
 
     def __init__(self, emit):
         self.emit = emit
-        self.seen: set[int] = set()  # companies (pack groups) a tool returned
+        self.seen: dict[int, str] = {}  # company (pack group) a tool returned -> where from
+        self.web = False
         self.part = 0.05
         self.t0 = time.time()
         self.lock = threading.Lock()
@@ -148,9 +152,12 @@ class _Work:
             self.part = to if to is not None else self.part + (0.9 - self.part) * 0.25
             self.emit({"part": round(self.part, 3), "text": text, "s": round(time.time() - self.t0, 1)})  # fmt: skip
 
-    def saw(self, hits) -> None:
+    def saw(self, hits, source: str) -> None:
+        """Remember the best source: what the company says of itself."""
         with self.lock:
-            self.seen.update(h.group for h in hits)
+            for h in hits:
+                if source == _PROFILE or h.group not in self.seen:
+                    self.seen[h.group] = source
 
 
 def _list(args: dict, key: str, cap: int) -> list[str]:
@@ -164,11 +171,12 @@ def _use(name: str, args: dict, w: _Work):
         phrases = _list(args, "phrases", 6)
         w.say(f"Searching 92,000 company descriptions for {', '.join(phrases[:3])}")
         found = company_text.find(phrases)
-        w.saw(h for h, _ in found)
+        w.saw((h for h, _ in found), _PROFILE)
         return [_row(h, says=text) for h, text in found]
     if name == "search_web":
         query = str(args["query"])[:300]
         w.say(f"Searching the web: {query}")
+        w.web = True
         return _web(query)
     if name == "screen":
         q = search.validate({"kind": "screen", "filters": args.get("criteria"), "sectors": args.get("sectors"),
@@ -178,18 +186,19 @@ def _use(name: str, args: dict, w: _Work):
             return "Nothing to screen on. Use criteria, sectors, industries or countries."
         w.say(f"Screening every listed company: {label}")
         hits = [h for c in search._screen(q)[:60] if (h := sdb.get(c["ticker"]))]
-        w.saw(hits)
+        w.saw(hits, "Yahoo's screener")
         return {"not_understood": q["ignored"], "companies": [_row(h) for h in hits]}
     if name == "find_tickers":
         names = _list(args, "names", 25)
         w.say(f"Looking up {len(names)} compan{'y' if len(names) == 1 else 'ies'} by name")
         got = {n: _named(n) for n in names}
-        w.saw(h for h in got.values() if h)
+        # Honest about the weakest evidence: the listing exists, the reason is the AI's.
+        w.saw((h for h in got.values() if h), "web search" if w.web else "the AI's own knowledge")
         return {n: _row(h) if h else "not found" for n, h in got.items()}
     if name == "company_facts":
         hits = [h for t in _list(args, "tickers", 15) if (h := sdb.get(t))]
         w.say(f"Checking {len(hits)} compan{'y' if len(hits) == 1 else 'ies'}")
-        w.saw(hits)
+        w.saw(hits, _PROFILE)
         with ThreadPoolExecutor(8) as pool:
             infos = list(pool.map(search._info, [h.ticker for h in hits]))
         return [_facts(h, i) for h, i in zip(hits, infos, strict=True)]
@@ -261,13 +270,16 @@ def _ask(messages: list, tools: list, cancel, stop_at: float):
     return None
 
 
-def find(text: str, emit=lambda event: None, cancel=None) -> dict | None:
+def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict | None:
     """Answer `text`: {cards, notes}, or None when the model or the service
     gave up (the caller falls back to the plain search). `emit` gets one
-    {part, text, s} per step; setting `cancel` stops it."""
+    {part, text, s} per step. Setting `finish` (an Event) makes the model answer
+    with what it has; setting `cancel` drops the search."""
     w = _Work(emit)
     stop_at = w.t0 + DEADLINE_S
     w.say("Reading your request", 0.05)
+    if not company_text.installed():
+        w.say("Downloading what companies say they do (only this first time)", 0.1)
     has_text = company_text.ensure()
     tools = TOOLS if has_text else TOOLS[1:]
     messages: list[dict] = [
@@ -276,7 +288,12 @@ def find(text: str, emit=lambda event: None, cancel=None) -> dict | None:
     ]
     dry = 0
     for step in range(MAX_STEPS):
-        last = step == MAX_STEPS - 1 or time.time() - w.t0 > WRAP_UP_S or dry >= _DRY
+        last = (
+            step == MAX_STEPS - 1
+            or time.time() - w.t0 > WRAP_UP_S
+            or dry >= _DRY
+            or (finish is not None and finish.is_set())
+        )
         if last and messages[-1].get("role") != "user":
             messages.append({"role": "user", "content": "Stop searching. Call submit_answer now with what you have found; an empty list if nothing fits."})  # fmt: skip
         msg = _ask(messages, [_SUBMIT] if last else tools, cancel, stop_at)
@@ -304,6 +321,50 @@ def find(text: str, emit=lambda event: None, cancel=None) -> dict | None:
             out = json.dumps(r or "Nothing found. Try other words.", ensure_ascii=False)
             messages.append({"role": "tool", "tool_call_id": i, "content": out[:14000]})
     return None
+
+
+_RUNNING: dict[str, threading.Event] = {}  # search id -> its "finish now"
+
+
+def finish(search_id: str) -> bool:
+    event = _RUNNING.get(search_id)
+    if event is not None:
+        event.set()
+    return event is not None
+
+
+def answer(text: str, search_id: str, emit, cancel) -> dict:
+    """What the search box gets: the agent's companies in the shape of
+    search.run, all on one page. When the agent gives up, the plain search
+    answers and says so."""
+    text = text.strip()[:600]
+    key = "agent:" + text.lower()
+    hit = search._CACHE.get(key)
+    if hit and time.time() - hit[0] < search._TTL_S:
+        return hit[1]
+    t0 = time.time()
+    event = _RUNNING[search_id] = threading.Event()
+    try:
+        got = find(text, emit, cancel, event)
+    finally:
+        _RUNNING.pop(search_id, None)
+    if got is None:
+        out = search.search(text, figures=False)
+        out["warnings"].insert(
+            0, "The AI search did not finish, so this is the plain search's answer."
+        )
+        return out
+    q = {**search.empty(text), "kind": "agent", "engine": "ai", "filters": got["filters"]}
+    cards = got["cards"]
+    search._fill_values(cards, {**q, "filters": []})
+    print(f"[agent] {text!r} results={len(cards)} {time.time() - t0:.1f}s", flush=True)
+    out = {"query": q, "chips": [], "results": cards, "total": len(cards), "offset": 0,
+           "warnings": [] if cards else ["No company fits."], "notes": got["notes"], "fields": search._LABELS}  # fmt: skip
+    if cards and not event.is_set():
+        with search._LOCK:
+            search._evict(search._CACHE, 50)
+            search._CACHE[key] = (time.time(), out)
+    return out
 
 
 def _arguments(raw: str) -> dict | None:
@@ -340,7 +401,8 @@ def _settle(answer: dict, w: _Work) -> dict:
             unproven.append(name or str(c.get("ticker")))
         elif h.group not in groups:
             groups.add(h.group)
-            cards.append(search._card(sdb.home(h.group) or h, str(c.get("why") or "")[:120]))
+            card = search._card(sdb.home(h.group) or h, str(c.get("why") or "")[:120])
+            cards.append({**card, "source": w.seen[h.group]})
     limits = search.validate({"filters": answer.get("must_have")})["filters"]
     notes = []
     if unproven:
@@ -397,7 +459,7 @@ def main() -> int:
         print("The AI did not finish.")
         return 1
     for c in got["cards"]:
-        print(f"  {c['ticker']:12} {c['name'][:36]:38}{c['why']}")
+        print(f"  {c['ticker']:12} {c['name'][:36]:38}{c['why']} [{c['source']}]")
     for n in got["notes"]:
         print(f"  {n}")
     print(f"  {len(got['cards'])} companies")

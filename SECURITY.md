@@ -20,7 +20,10 @@ rather than a public issue. You will get a reply as soon as possible.
   optional), the KaTeX CDN (formula rendering in the help text), and this
   repository's GitHub Releases (the one-time model download, the daily
   reference pack and the weekly symbol pack; both packs can be switched off
-  in Settings). None of them receives anything about your holdings.
+  in Settings), and for company searches that ask the AI, Tavily (a web search:
+  it receives words from your search) and one download of company descriptions
+  from raw.githubusercontent.com. None of them receives anything about your
+  holdings.
 - **API keys** are read from environment variables or `config.json` in the
   data folder. They are sent only to
   their own provider and are never logged or exposed by the app's API.
