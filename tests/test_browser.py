@@ -117,6 +117,7 @@ def saved_portfolio(app, browser):
     p.fill("#co-q", "AAPL, MSFT, NVDA, JPM")
     p.press("#co-q", "Enter")
     p.click("#co-add")
+    see(p, "#pf-chips", "JPMorgan")  # saved: a Refresh before that has nothing to load
     p.click("#refresh")
     see(p, "#tbl tbody tr", "AAPL")
     see(p, "#pf-analytics-body svg path")
