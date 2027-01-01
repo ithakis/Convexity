@@ -9,12 +9,13 @@ Versions 1.13.1 onward were developed on the `distribution` branch and are
 released together as **v2.0.0** when `distribution` becomes `main` (the app's
 launch); until then they have no tags or GitHub Releases of their own.
 
-## Unreleased
+## 1.39.0 — 2027-01-01
 
 - **The app opens with your data.** The saved table shows at once, My Investments included, and prices are then brought up to date by themselves. Before, prices stayed as old as your last Refresh, and My Investments waited for all of its figures before showing a row.
 - **A Refresh never empties the table, and never loses a company.** Rows stay until their new data arrives, and prices come first, all together. If Yahoo refuses a company, its last data stays, with a note; before, the row turned into an error and was saved that way. Companies left like that are repaired the next time you open the portfolio.
 - **Prices are kept on your computer** (`prices.sqlite` in the data folder), so a launch fetches what is new instead of years of history. With no connection, a portfolio still opens with its figures and says how old the prices are.
 - Fewer requests to Yahoo: downloads no longer break the company-data calls running beside them.
+- Code cleanup: unused code, styles and tests removed, with no change to how the app looks or works.
 
 ## 1.38.0 — 2026-11-26
 
