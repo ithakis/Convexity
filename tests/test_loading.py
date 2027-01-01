@@ -15,6 +15,7 @@ from convexity import analytics, cache, fetcher, jobs, persistence, price_store,
 from convexity import finnhub_adapter as fh
 
 SYMS = ["AAPL", "MSFT", "NVDA", "SPY"]
+_quick_prices = fetcher.quick_prices  # conftest.py switches it off
 
 
 def _forget():
@@ -29,6 +30,7 @@ def fake(monkeypatch, tmp_path):
     monkeypatch.setattr(time, "sleep", lambda s: None)
     monkeypatch.setattr(persistence, "_VIEWS_FILE", tmp_path / "views.json", raising=False)
     monkeypatch.setattr(fetcher, "_ordered_resolve", lambda e: [x.upper() for x in e])
+    monkeypatch.setattr(fetcher, "quick_prices", _quick_prices)
     _forget()
     yield install(FakeYahoo(), monkeypatch.setattr)
     _forget()

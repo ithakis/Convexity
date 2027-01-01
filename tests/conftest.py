@@ -56,6 +56,12 @@ def _isolated_data_dir(tmp_path, monkeypatch):
     from convexity import fx
 
     monkeypatch.setattr(fx, "prefetch_usd_series", lambda *a, **k: None)
+    # Nor the prices that come ahead of a build's rows (fetcher.quick_prices):
+    # every job test would download for real, and the address space those
+    # downloads reserve ran CI into its cap. test_loading.py has its own Yahoo.
+    from convexity import fetcher
+
+    monkeypatch.setattr(fetcher, "quick_prices", lambda symbols: {})
     # The Attention rail's earnings / ex-dividend calendar: no Yahoo (a
     # failed call, so nothing is cached); test_attention.py stubs its own.
     from convexity import attention
