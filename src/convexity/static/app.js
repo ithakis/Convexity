@@ -2610,7 +2610,7 @@ function renderColumnPickerList() {
       else CV_MODAL_STATE.selected.delete(key);
     };
     const lbl = document.createElement("span"); lbl.className = "cv-li-label";
-    lbl.textContent = c.label || key;
+    lbl.textContent = c.label || key[0].toUpperCase() + key.slice(1);
     const desc = document.createElement("span"); desc.className = "cv-li-desc";
     desc.textContent = COL_INFO_SHORT[key] || "";
     const spacer = document.createElement("span"); spacer.className = "cv-li-spacer";
@@ -2773,6 +2773,7 @@ function renderHeader(scale = 1) {
     th.style.minWidth = width + "px";
     th.style.width = width + "px";
     th.dataset.colKey = c.key;
+    if (c.align !== "right") th.classList.add(c.align);
     if (!c.sortable) th.classList.add("no-sort");
     if (c.sortable) {
       th.onclick = () => {
@@ -6431,9 +6432,9 @@ function renderSections() {
     </div>
     <div class="m-sec full">
       <h3>Performance vs Benchmarks
-        ${betaC != null ? ` · β(SPY) <b style="color:var(--text); font-weight:700">${betaC.toFixed(2)}</b>` : ""}
-        ${corrC != null ? ` · ρ(SPY) <b style="color:var(--text); font-weight:700">${corrC.toFixed(2)}</b>` : ""}
-        ${betaSec != null ? ` · β(${sectorETF}) <b style="color:var(--text); font-weight:700">${betaSec.toFixed(2)}</b>` : ""}
+        ${betaC != null ? ` · <span class="sym-case">β(SPY)</span> <b style="color:var(--text); font-weight:700">${betaC.toFixed(2)}</b>` : ""}
+        ${corrC != null ? ` · <span class="sym-case">ρ(SPY)</span> <b style="color:var(--text); font-weight:700">${corrC.toFixed(2)}</b>` : ""}
+        ${betaSec != null ? ` · <span class="sym-case">β(${sectorETF})</span> <b style="color:var(--text); font-weight:700">${betaSec.toFixed(2)}</b>` : ""}
       </h3>
       <table class="m-perf">
         <thead><tr>

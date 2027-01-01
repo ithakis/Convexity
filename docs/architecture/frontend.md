@@ -1527,6 +1527,13 @@ The `LOGO_HOSTS` block is the only place that may name a host
   timeline) and `.ns-lb-periods` (News window). A new period control joins
   that rule, never gets its own look. Non-period switches (Optimize lookback,
   Track record source) keep their own styles.
+- **Controls that share a row share a height**, set with `height`, not with
+  padding: line heights differ between the fonts of macOS and Linux, so padded
+  buttons drift 1 to 3 px apart. Pills, chart-toolbar buttons and the column
+  views are 28 px, top bar controls and dialog buttons 30, portfolio tabs 32.
+- **A table header takes its column's side** (`renderHeader` adds `c.align`),
+  and scale labels sit under their own point (`.an-gauge-labels`, zero-width
+  spans), never spread with `space-between` alone.
 - **Chrome vs data colours (v1.19.2, the user's call).** Navy & Denim is for
   the chrome only (buttons, tabs, accents, kickers). **Data colours stay
   classic**: `--pos`/`--neg` are the pre-1.19 green/red (`#1f883d`/`#cf222e`
