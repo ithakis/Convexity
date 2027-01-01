@@ -2465,7 +2465,10 @@ the page shows it as chips, every search prints one `[search]` line.
   loop (descriptions, web, screener, names, facts), at most 9 steps and 75 s.
   The checks are code (`_settle`): a company needs a tool result behind it, its
   ticker must belong to its name, and an unknown figure is not a pass. When the
-  agent gives up, the plain search answers and says so. After a change to its
+  agent gives up, the plain search answers and says so. Web search is Tavily:
+  its keyless mode refused 21 of 30 calls in a run of the 20 questions, so a
+  free key (Settings, `TAVILY_API_KEY`) is worth having, and a refusal takes
+  the tool away for ten minutes. After a change to its
   prompt, tools or model run `scripts/eval_search_results.py --agent`.
   **The AI step is a hedged request** (`search._hedged_call`, 2026-10-22):
   the careful model (nemotron-3-ultra, 3–33 s) and the fast one (the News

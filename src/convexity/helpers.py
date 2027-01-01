@@ -20,6 +20,7 @@ import pandas as pd
 _CONFIG_KEYS = {
     "FINNHUB_API_KEY": "finnhub_api_key",
     "NVIDIA_API_KEY": "nvidia_api_key",
+    "TAVILY_API_KEY": "tavily_api_key",
 }
 
 

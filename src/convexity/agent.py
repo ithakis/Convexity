@@ -28,12 +28,13 @@ import os
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from convexity import company_text, search
 from convexity import symbol_db as sdb
-from convexity.helpers import Cancelled
+from convexity.helpers import Cancelled, _load_local_secret
 
 MODEL = search._CAREFUL_MODEL  # the fast model picked wrong answers in scripts/eval_agent_model.py
 MAX_STEPS = 9
@@ -93,7 +94,10 @@ _SUBMIT = _tool(
             "required": ["ticker", "name", "why"],
         },
     },
-    must_have={**_CRITERIA, "description": "the figure limits the request states, and no others"},
+    must_have={
+        **_CRITERIA,
+        "description": "the figure limits the request states, and no others. Profitable or makes a profit: net_margin gt 0. Positive free cash flow: fcf gt 0. Empty when it states none",
+    },
 )
 TOOLS = [
     _tool("search_descriptions",
@@ -141,6 +145,7 @@ class _Work:
         self.emit = emit
         self.seen: dict[int, str] = {}  # company (pack group) a tool returned -> where from
         self.web = False
+        self.done: set[str] = set()  # calls already made
         self.part = 0.05
         self.t0 = time.time()
         self.lock = threading.Lock()
@@ -191,7 +196,8 @@ def _use(name: str, args: dict, w: _Work):
     if name == "find_tickers":
         names = _list(args, "names", 25)
         w.say(f"Looking up {len(names)} compan{'y' if len(names) == 1 else 'ies'} by name")
-        got = {n: _named(n) for n in names}
+        with ThreadPoolExecutor(8) as pool:
+            got = dict(zip(names, pool.map(_named, names), strict=True))
         # Honest about the weakest evidence: the listing exists, the reason is the AI's.
         w.saw((h for h in got.values() if h), "web search" if w.web else "the AI's own knowledge")
         return {n: _row(h) if h else "not found" for n, h in got.items()}
@@ -206,8 +212,24 @@ def _use(name: str, args: dict, w: _Work):
 
 
 def _named(name: str) -> sdb.Hit | None:
-    hits = sdb.lookup(name, limit=1, min_score=search._SURE)
-    return hits[0] if hits and hits[0].type == "stock" else None
+    """The company a name means, or None. Stricter than the search box, where a
+    person sees the match: here "CCR SA" must not become CCReB Advisors. The
+    name's words open the listing's ("Modine"), or it is the initials of a very
+    large company ("TSMC")."""
+    words = sdb.name_key(name).split()
+    for h in sdb.lookup(name, limit=5, min_score=search._SURE):
+        key = sdb.name_key(h.name)
+        initials = (
+            len(words) == 1
+            and len(words[0]) >= 4
+            and sdb.acronym(h.name).startswith(words[0])
+            and (h.mcap_usd or 0) >= 1e11
+        )
+        if h.type == "stock" and words and (
+            key.split()[: len(words)] == words or sdb.same_company(h.name, name) or initials
+        ):  # fmt: skip
+            return h
+    return None
 
 
 def _figure(info: dict, key: str) -> float | None:
@@ -225,15 +247,28 @@ def _facts(h: sdb.Hit, info: dict) -> dict:
     )
 
 
+_web_off_until = 0.0
+
+
 def _web(query: str) -> list[dict]:
-    """Tavily's free search: no account, no key, a limited rate."""
+    """Tavily: with the owner's free key, or keyless, where most calls are
+    refused (21 of 30 on 2027-01-01). A refusal is remembered for a while, so
+    the model is not offered a tool that only costs it a step."""
+    global _web_off_until
+    key = _load_local_secret("TAVILY_API_KEY")
+    auth = {"Authorization": f"Bearer {key}"} if key else {"X-Tavily-Access-Mode": "keyless"}
     body = {"query": query, "max_results": 6, "search_depth": "basic"}
     req = urllib.request.Request(
         "https://api.tavily.com/search", data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json", "X-Tavily-Access-Mode": "keyless",
+        headers={"Content-Type": "application/json", **auth,
                  "User-Agent": "convexity"})  # fmt: skip
-    with urllib.request.urlopen(req, timeout=12) as r:
-        got = json.loads(r.read(2_000_000))
+    try:
+        with urllib.request.urlopen(req, timeout=12) as r:
+            got = json.loads(r.read(2_000_000))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 429, 432):  # 432: the month's free searches are used up
+            _web_off_until = time.time() + 600
+        raise
     return [
         {"title": str(x.get("title"))[:120], "url": str(x.get("url"))[:200], "text": str(x.get("content"))[:900]}
         for x in (got.get("results") or [])[:6]
@@ -281,7 +316,7 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
     if not company_text.installed():
         w.say("Downloading what companies say they do (only this first time)", 0.1)
     has_text = company_text.ensure()
-    tools = TOOLS if has_text else TOOLS[1:]
+    closed = set() if has_text else {"search_descriptions"}
     messages: list[dict] = [
         {"role": "system", "content": _SYSTEM},
         {"role": "user", "content": text[:600]},
@@ -296,6 +331,9 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
         )
         if last and messages[-1].get("role") != "user":
             messages.append({"role": "user", "content": "Stop searching. Call submit_answer now with what you have found; an empty list if nothing fits."})  # fmt: skip
+        if time.time() < _web_off_until:
+            closed.add("search_web")
+        tools = [t for t in TOOLS if t["function"]["name"] not in closed]
         msg = _ask(messages, [_SUBMIT] if last else tools, cancel, stop_at)
         if msg is None:
             return None
@@ -379,6 +417,12 @@ def _run_tool(name: str, args: dict | None, w: _Work):
     """A tool that fails tells the model so, and the work goes on."""
     if args is None:
         return "Error: the arguments were not valid JSON."
+    call = name + json.dumps(args, sort_keys=True)
+    with w.lock:
+        again = call in w.done
+        w.done.add(call)
+    if again:  # Nemotron once sent one search six times in a row
+        return "You already have this result above. Try something else, or call submit_answer."
     try:
         return _use(name, args, w)
     except Exception as e:

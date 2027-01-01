@@ -173,14 +173,15 @@ const SETTINGS_SECTIONS = [
     id: "keys",
     group: "Data & models",
     label: "API keys",
-    description: "The two free keys News needs: Finnhub for headlines and NVIDIA NIM for the "
-               + "News read. They are stored in config.json in the data folder (readable only "
+    description: "Free keys: Finnhub for headlines, NVIDIA NIM for the News read and the AI "
+               + "search, and Tavily for the AI search's web lookups. They are stored in config.json in the data folder (readable only "
                + "by you) and take effect immediately — no restart.",
     keywords: ["api key", "keys", "token", "secret", "finnhub", "nvidia", "nim", "news",
                "config.json", "credentials", "test key", "free key"],
     items: [
       { id: "key-finnhub", label: "Finnhub", keywords: ["finnhub", "headlines", "news", "token"] },
       { id: "key-nvidia", label: "NVIDIA NIM", keywords: ["nvidia", "nim", "llm", "news read"] },
+      { id: "key-tavily", label: "Tavily", keywords: ["tavily", "web", "search", "ai search"] },
     ],
     render: renderSettingsKeys,
   },
@@ -805,8 +806,11 @@ const KEY_PROVIDERS = [
     what: "Company headlines for the News tab (plus the Rec Δ6M and MSPR columns).",
     link: "https://finnhub.io/register", linkText: "finnhub.io/register" },
   { id: "nvidia", label: "NVIDIA NIM", item: "key-nvidia",
-    what: "The News read: an LLM reads each holding's headlines through five lenses.",
+    what: "The News read: an LLM reads each holding's headlines through five lenses. It also runs the AI company search.",
     link: "https://build.nvidia.com/", linkText: "build.nvidia.com (Get API Key)" },
+  { id: "tavily", label: "Tavily", item: "key-tavily",
+    what: "Web search for the AI company search, 1,000 searches a month. Without it most web lookups are refused; the rest of the search still works.",
+    link: "https://app.tavily.com/", linkText: "app.tavily.com" },
 ];
 const KEY_TEST_TEXT = {
   ok: ["ok", "Key works."],

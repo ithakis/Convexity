@@ -125,3 +125,29 @@ def test_the_plain_search_answers_when_the_agent_gives_up(monkeypatch):
     monkeypatch.setattr(agent, "_ask", lambda *a: None)
     out = agent.answer("microsoft", "s2", lambda e: None, None)
     assert out["results"][0]["ticker"] == "MSFT" and "did not finish" in out["warnings"][0]
+
+
+def test_a_name_never_becomes_a_similar_looking_company():
+    assert agent._named("Microsoft").ticker == "MSFT"
+    assert agent._named("Smith Micro").ticker == "SMSI"
+    assert agent._named("Micro") is None
+
+
+def test_the_same_call_is_not_run_twice(monkeypatch):
+    ran = []
+    monkeypatch.setattr(agent, "_web", lambda q: ran.append(q) or [{"title": "t"}])
+    web = ("search_web", {"query": "x"})
+    sent = script(monkeypatch, [web], [web], [answer()])
+    agent.find("anything")
+    assert ran == ["x"] and "already have" in sent[2][0][-1]["content"]
+
+
+def test_a_web_search_that_refuses_is_not_offered_again(monkeypatch):
+    def refuse(req, timeout):
+        raise agent.urllib.error.HTTPError(req.full_url, 429, "no", {}, None)
+
+    monkeypatch.setattr(agent, "_web_off_until", 0.0)
+    monkeypatch.setattr(agent.urllib.request, "urlopen", refuse)
+    sent = script(monkeypatch, [("search_web", {"query": "x"}), LOOK], [answer()])
+    agent.find("anything")
+    assert "search_web" in sent[0][1] and "search_web" not in sent[1][1]
