@@ -13,6 +13,7 @@ import pytest
 
 from convexity import attention, books, jobs, long_run, notify, paths, persistence, server
 from convexity import investments as inv
+from tests._frontend import APP_JS
 
 BUY = {"date": "2024-01-02", "type": "buy", "symbol": "AAPL", "qty": 1, "price": 100.0}
 
@@ -535,9 +536,8 @@ def test_the_export_reads_one_portfolio(srv, monkeypatch):
 def test_the_red_tab_repaints_with_the_name():
     """Static: booksFollow sets the constituents before its first await, and the
     client queues its requests and keeps only the newest answer."""
-    from pathlib import Path
 
-    js = (Path(server.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    js = APP_JS
     body = js[js.index("async function booksFollow") :]
     body = body[: body.index("\n}\n")]
     before = body[: body.index("await ")]
@@ -580,7 +580,7 @@ def test_a_damaged_list_answers_409(srv):
 def test_the_frontend_says_your_book_only_through_the_helper():
     from pathlib import Path
 
-    js = (Path(server.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    js = APP_JS
     html = (Path(server.__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
     left = [
         ln
@@ -603,9 +603,8 @@ def test_a_refresh_for_the_book_sent_after_a_switch_is_refused(srv):
 
 
 def test_only_the_newest_tab_activation_paints():
-    from pathlib import Path
 
-    js = (Path(server.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    js = APP_JS
     body = js[js.index("async function activateTab(") :]
     assert body.index("if (stale()) return;") < body.index("DATA = rows;")
     follow = js[js.index("async function booksFollow(") :]
@@ -613,9 +612,8 @@ def test_only_the_newest_tab_activation_paints():
 
 
 def test_a_build_saves_under_the_tab_it_started_on():
-    from pathlib import Path
 
-    js = (Path(server.__file__).parent / "static" / "app.js").read_text(encoding="utf-8")
+    js = APP_JS
     build = js[js.index("async function build(") :]
     assert build.index("const targetName = BUILD_VIEW") < build.index("await fetch(")
     tab = js[js.index("async function activateTab(") :]

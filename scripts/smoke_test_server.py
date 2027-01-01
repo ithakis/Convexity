@@ -68,7 +68,7 @@ def main() -> None:
             print(f"[smoke] GET {path} -> 200 ({type(data).__name__})")
 
         # Static assets referenced by index.html must actually be servable.
-        for path in ("/static/app.js", "/static/style.css"):
+        for path in ("/static/js/boot.js", "/static/style.css"):
             status, body = _get(f"{base}{path}")
             assert status == 200, f"GET {path} returned {status}"
             assert len(body) > 0, f"GET {path} returned an empty body"

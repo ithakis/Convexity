@@ -8,11 +8,9 @@ nothing on hover.
 """
 
 import re
-from pathlib import Path
 
-_STATIC = Path(__file__).resolve().parent.parent / "src" / "convexity" / "static"
-_APP_JS = (_STATIC / "app.js").read_text(encoding="utf-8")
-_INDEX = (_STATIC / "index.html").read_text(encoding="utf-8")
+from tests._frontend import APP_JS as _APP_JS
+from tests._frontend import INDEX as _INDEX
 
 
 def _block(src: str, start: str, end: str = "\n};") -> str:

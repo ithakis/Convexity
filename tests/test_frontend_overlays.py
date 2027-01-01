@@ -16,14 +16,14 @@ static guard should catch.
 """
 
 import re
-from pathlib import Path
 
 import pytest
 
-_STATIC = Path(__file__).resolve().parent.parent / "src" / "convexity" / "static"
-_APP_JS = (_STATIC / "app.js").read_text(encoding="utf-8")
-_INDEX = (_STATIC / "index.html").read_text(encoding="utf-8")
-_CSS = (_STATIC / "style.css").read_text(encoding="utf-8")
+from tests._frontend import APP_JS as _APP_JS
+from tests._frontend import INDEX as _INDEX
+from tests._frontend import STATIC
+
+_CSS = (STATIC / "style.css").read_text(encoding="utf-8")
 
 # Every full-screen backdrop in index.html. Popovers that are merely positioned
 # (the FX hover card, the inline "Save as..." prompt, dropdowns, the toast) are

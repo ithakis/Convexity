@@ -6,8 +6,15 @@ Sections: §5 (frontend), §8 (CSS / theming), §11 (line landmarks).
 
 ## 5. Frontend (`src/convexity/static/`)
 
-Real static files served by `server.py` — `index.html`, `app.js`,
-`style.css`. No frameworks, no build step. KaTeX is the only external
+Real static files served by `server.py` — `index.html`, `style.css` and the
+script in `js/`, one file per screen ([files.md](files.md) lists them). No
+frameworks, no build step. The files are plain scripts sharing one scope, as if
+they were still one file, so there is nothing to import. Two rules keep that
+safe: code that runs while a file loads uses only names from files above it in
+`index.html` (inside functions the order doesn't matter), and work that starts
+when the page opens goes in `boot.js`, the last one, or a reply could call a
+function whose file has not loaded yet. Where these notes or a comment say
+`app.js`, they mean these files: search for the name. KaTeX is the only external
 dependency (loaded from CDN, used only for column-guide formulas).
 
 ### Pages and My Investments (`showPage`, `INV`)

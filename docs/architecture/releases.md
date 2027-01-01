@@ -107,8 +107,8 @@ logs were removed in 1.27.2; the decisions are in §4 and this folder):
 - **σ/μ price distribution, Phase 2** — a daily snapshot collector in the
   reference-pack workflow, PIT validation, κ estimated from the snapshots,
   paths pinned to both expiries (§4 "Real-world price distribution").
-- **Split `app.js` into ES modules** (no build step) — skipped in Phase 7 by
-  decision; optional.
+- **Real modules for `static/js/`** — the files still share one scope; imports
+  and exports would show what depends on what. Optional.
 
 Each My Investments / big-feature phase is prototyped with the owner (chat
 mockups, then a live demo book) and signed off by them before its PR.
