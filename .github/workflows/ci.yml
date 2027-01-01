@@ -158,6 +158,33 @@ jobs:
       - name: Start server and hit real routes
         run: uv run python scripts/smoke_test_server.py
 
+  browser:
+    name: Browser test (every screen opens, on made-up prices)
+    runs-on: ubuntu-latest
+    # A hung step otherwise burns GitHub's 6 h limit and shows as "cancelled".
+    timeout-minutes: 15
+    # Once per pull request commit: the push run of the same commit would only repeat it.
+    if: github.event_name == 'pull_request'
+    needs: [lint, test]
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+
+      - name: Install dependencies (locked)
+        run: uv sync --locked --extra dev --extra browser
+
+      # Drives the Chrome that ubuntu-latest ships, so no browser is downloaded.
+      # The variable turns "no browser here" from a skip into a failure.
+      - name: Open every screen
+        env:
+          CONVEXITY_BROWSER_TESTS: "1"
+        run: uv run pytest tests/test_browser.py -v --tb=short
+
   desktop-import-smoke:
     name: Desktop app import (PySide6 + QtWebEngine, headless)
     runs-on: ubuntu-latest

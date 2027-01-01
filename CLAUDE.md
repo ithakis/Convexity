@@ -54,6 +54,7 @@ uv sync --extra dev --extra desktop
 CONVEXITY_HOME=$(mktemp -d) uv run convexity       # browser mode, prints its URL
 CONVEXITY_HOME=$(mktemp -d) uv run convexity-app   # desktop window
 uv run pytest
+uv run --extra dev --extra browser pytest tests/test_browser.py   # every screen, in Chrome, ~20 s
 uv run ruff check . && uv run ruff format .        # both block in CI
 ```
 
@@ -90,7 +91,8 @@ cd ~/Documents/GitHub/Convexity && git checkout distribution && git pull && CONV
 - Delete what a change replaces: the function, its CSS, its test, its note.
 - A test must be able to fail for a reason the owner would notice. Don't add
   tests that quote a line of source back at itself; page-to-server contracts
-  that need source text go in `tests/test_frontend_contracts.py`. Tests never
+  that need source text go in `tests/test_frontend_contracts.py`, and a new
+  screen gets a line in `tests/test_browser.py`. Tests never
   depend on today's date.
 - New code goes in the module it belongs to. Add a module only for a new
   concern. Comments and docstrings say why, not what.

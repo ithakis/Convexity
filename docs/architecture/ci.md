@@ -11,7 +11,7 @@ Runs on every push to `main`, `claude/**` or (until v2.0.0 merges) `distribution
 on) and `uv sync --locked` from `uv.lock`; `server-smoke` uses the base deps,
 `desktop-import-smoke` adds `--extra desktop`. The three installer jobs
 instead do what a user's machine does: `uv tool install`, which resolves from
-pyproject's ranges, not the lockfile (§4). Eight jobs — the
+pyproject's ranges, not the lockfile (§4). Nine jobs — the
 first two gate the rest (`needs: [lint, test]`), so a trivial syntax error
 fails in seconds instead of waiting on the platform-specific jobs first:
 
@@ -21,6 +21,7 @@ fails in seconds instead of waiting on the platform-specific jobs first:
 | `lint` | ubuntu | `ruff check .` (which also parses every `.py`) and `ruff format --check .` (**blocking**, ruff pinned to the uv.lock version); dependency manifests cover `envcheck.REQUIRED`; `uv lock --check` (lockfile matches pyproject); `packaging/install.ps1`/`update.ps1` parse via PowerShell Core's own `Parser.ParseFile`; `install.sh`/`packaging/update.sh`/`packaging/Launch Dashboard.command` pass `bash -n`. Runs `uv run --no-project` — no dependency install |
 | `test` | ubuntu | `uv sync --locked --extra dev` then `uv run pytest tests/` — the full unit suite |
 | `server-smoke` | ubuntu | Real HTTP requests against a real running server (`scripts/smoke_test_server.py`) — `/`, `/api/watchlists`, `/api/views`, `/static/*` must return real 200s with real bodies. This is the answer to "is the app actually working," not just "does it import." |
+| `browser` | ubuntu | Every main screen opens in the Chrome the runner ships, on made-up prices (`tests/test_browser.py`, `tests/browser_app.py`), with no script error. Pull requests only; run it locally in ~20 s with `uv run --extra dev --extra browser pytest tests/test_browser.py` |
 | `desktop-import-smoke` | ubuntu | `convexity.desktop` imports cleanly under a real (headless, `QT_QPA_PLATFORM=offscreen`) `QApplication` — catches PySide6/QtWebEngine API breakage the plain lint job can't see, since lint never installs PySide6. Needs a handful of system graphics libraries (`libegl1`, `libgl1`, etc.) installed via `apt-get` first — the bare runner has none, not even for the offscreen platform plugin |
 | `tool-install-smoke` | ubuntu | `uv tool install .`, envcheck with the tool's interpreter, then boots the **installed** `convexity` from a directory outside the checkout and asserts `/api/health` reports this `__version__` and `data_dir == CONVEXITY_HOME` — the package (static files, icon, lexicon) works without a checkout |
 | `macos-install-smoke` | **macos-latest** | The whole `install.sh` against the checkout (`CONVEXITY_SOURCE`) into throwaway dirs (`INSTALL_APPS_DIR`, no Desktop shortcut, stdin `/dev/null` so the libomp prompt answers no): real `sips`/`iconutil`, then asserts the bundle's `.icns`, the launcher's exec target and `CFBundleShortVersionString` |
