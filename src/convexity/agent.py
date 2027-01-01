@@ -25,6 +25,7 @@ has the symbol pack):
 
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -147,8 +148,9 @@ _PROFILE = "company description"
 class _Work:
     """One request: what the tools have returned, and the line on screen."""
 
-    def __init__(self, emit):
+    def __init__(self, emit, text: str = ""):
         self.emit = emit
+        self.text = text  # the request
         self.seen: dict[int, str] = {}  # company (pack group) a tool returned -> where from
         self.web = False
         self.done: set[str] = set()  # calls already made
@@ -185,7 +187,7 @@ def _use(name: str, args: dict, w: _Work):
         w.saw((h for h, _ in found), _PROFILE)
         return [_row(h, says=text) for h, text in found]
     if name == "search_web":
-        query = str(args["query"])[:300]
+        query = str(args.get("query") or w.text)[:300]  # the small model leaves it out
         w.say(f"Searching the web: {query}")
         w.web = True
         return _web(query)
@@ -321,7 +323,7 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
     gave up (the caller falls back to the plain search). `emit` gets one
     {part, text, s} per step. Setting `finish` (an Event) makes the model answer
     with what it has; setting `cancel` drops the search."""
-    w = _Work(emit)
+    w = _Work(emit, text)
     stop_at = w.t0 + DEADLINE_S
     w.say("Reading your request", 0.05)
     if not company_text.installed():
@@ -333,9 +335,9 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
         {"role": "user", "content": text[:600]},
     ]
     dry = 0
-    for step in range(MAX_STEPS):
+    for step in range(MAX_STEPS + 2):  # two more chances to word the answer properly
         last = (
-            step == MAX_STEPS - 1
+            step >= MAX_STEPS - 1
             or time.time() - w.t0 > WRAP_UP_S
             or dry >= _DRY
             or (finish is not None and finish.is_set())
@@ -370,7 +372,11 @@ def find(text: str, emit=lambda event: None, cancel=None, finish=None) -> dict |
                 )
             return got
         with ThreadPoolExecutor(4) as pool:
-            results = list(pool.map(lambda c: _run_tool(c[1], c[2], w), parsed))
+            results = (
+                ["Searching is over. Call submit_answer with valid JSON."] * len(parsed)
+                if last
+                else list(pool.map(lambda c: _run_tool(c[1], c[2], w), parsed))
+            )
         dry = 0 if any(r and not isinstance(r, str) for r in results) else dry + 1
         for (i, _, _), r in zip(parsed, results, strict=True):
             out = json.dumps(r or "Nothing found. Try other words.", ensure_ascii=False)
@@ -447,6 +453,36 @@ def _run_tool(name: str, args: dict | None, w: _Work):
         return f"Error: {name} is not available right now ({type(e).__name__})."
 
 
+# What a request says when it means a figure, besides the figure's own names.
+_MEANT = {
+    "net_margin": r"profit|margin|earn|money|loss",
+    "gross_margin": r"margin", "ebitda_margin": r"margin",
+    "fcf": r"cash", "revenue_growth": r"gr[oe]w|sales|revenue", "eps_growth": r"gr[oe]w|earnings",
+    "de": r"debt|leverag|borrow|balance sheet", "net_debt_ebitda": r"debt|leverag|borrow",
+    "current_ratio": r"liquid|balance sheet", "quick_ratio": r"liquid|balance sheet",
+    "pe": r"cheap|valu|expensive|earnings", "pb": r"cheap|valu|expensive|book",
+    "ps": r"cheap|valu|expensive|sales", "ev_ebitda": r"cheap|valu|expensive|ebitda",
+    "peg": r"cheap|valu|expensive", "dividend_yield": r"dividend|income|pay",
+    "roe": r"return|profit", "roa": r"return|profit",
+    "perf_52w": r"year|week|perform|rall|fall|fell|rise|rose|risen", "short_float": r"short",
+    "mcap": r"cap\b|caps\b|large|small|big|size|worth|tiny|giant|huge|billion|million|\d\s*(?:bn|mn?|b)\b",
+}  # fmt: skip
+
+
+def _limits(answer: dict, text: str) -> tuple[list[dict], list[dict]]:
+    """(figure limits to check, limits the model made up). The small model added
+    "positive free cash flow" to half its answers and once forgot the growth
+    the request did ask for (2027-01-01)."""
+    asked, invented = [], []
+    for f in search.validate({"filters": answer.get("must_have")})["filters"]:
+        names = search._words(search.FIELDS[f["field"]][6])
+        said = re.search(f"{names}|{_MEANT[f['field']]}", text.lower())
+        (asked if said else invented).append(f)
+    have = {f["field"] for f in asked}
+    asked += [f for f in search.parse_rules(text)[0]["filters"] if f["field"] not in have]
+    return asked, invented
+
+
 def _settle(answer: dict, w: _Work) -> dict:
     """The model's answer, checked by code."""
     cards, groups, unproven = [], set(), []
@@ -464,8 +500,12 @@ def _settle(answer: dict, w: _Work) -> dict:
             groups.add(h.group)
             card = search._card(sdb.home(h.group) or h, str(c.get("why") or "")[:120])
             cards.append({**card, "source": w.seen[h.group]})
-    limits = search.validate({"filters": answer.get("must_have")})["filters"]
+    limits, invented = _limits(answer, w.text)
     notes = []
+    if invented:
+        notes.append(
+            f"Not applied, as your request does not mention it: {', '.join(map(search._chip, invented))}."
+        )
     if unproven:
         notes.append(f"Left out, no evidence found: {', '.join(unproven)}.")
     if limits and cards:

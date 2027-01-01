@@ -106,7 +106,7 @@ def test_a_broken_tool_or_call_does_not_end_the_search(monkeypatch):
 
 def test_a_model_that_never_answers_gives_up(monkeypatch):
     sent = script(monkeypatch, [LOOK])
-    assert agent.find("anything") is None and len(sent) == agent.MAX_STEPS
+    assert agent.find("anything") is None and len(sent) == agent.MAX_STEPS + 2
 
 
 def test_finish_now_answers_with_what_it_has(monkeypatch):
@@ -175,3 +175,22 @@ def test_a_busy_model_hands_the_turn_to_the_backup(monkeypatch):
     got = agent.find("anything", said.append)
     assert asked == [agent.MODEL, agent.MODEL, agent.BACKUP]
     assert any("busy" in e["text"] for e in said) and "smaller" in got["notes"][-1]
+
+
+def test_limits_come_from_the_request_not_from_the_model():
+    made_up = {"must_have": [{"field": "fcf", "op": "gt", "value": 0}]}
+    assert [len(x) for x in agent._limits(made_up, "pure uranium miners")] == [0, 1]
+    assert [len(x) for x in agent._limits(made_up, "miners with positive cash flow")] == [1, 0]
+    asked, _ = agent._limits({}, "the founder is still the CEO and revenue grows more than 20%")
+    assert [(f["field"], f["op"], f["value"]) for f in asked] == [("revenue_growth", "gt", 20.0)]
+
+
+def test_every_figure_has_words_that_mean_it():
+    assert set(agent._MEANT) == set(agent.search.FIELDS)
+
+
+def test_an_answer_worded_wrong_at_the_end_gets_another_chance(monkeypatch):
+    turns = [[("find_tickers", {"names": [f"n{i}"]})] for i in range(agent.MAX_STEPS)]
+    script(monkeypatch, *turns, [("submit_answer", {"companies": [], "must_have": []})])
+    monkeypatch.setattr(agent, "_DRY", 99)
+    assert agent.find("anything") is not None

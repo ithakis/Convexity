@@ -66,7 +66,7 @@ FIELDS: dict[str, tuple] = {
     "gross_margin": ("Gross margin", "%", "grossprofitmargin.lasttwelvemonths", 1, "grossMargins", 100, "gross margin|gross margins|gross profit margin"),
     "ebitda_margin": ("EBITDA margin", "%", "ebitdamargin.lasttwelvemonths", 1, "ebitdaMargins", 100, "ebitda margin"),
     "net_margin": ("Net margin", "%", "netincomemargin.lasttwelvemonths", 1, "profitMargins", 100, "net margin|profit margin|net profit margin"),
-    "revenue_growth": ("Revenue growth 1y", "%", "totalrevenues1yrgrowth.lasttwelvemonths", 1, None, 1, "revenue growth|sales growth"),
+    "revenue_growth": ("Revenue growth 1y", "%", "totalrevenues1yrgrowth.lasttwelvemonths", 1, None, 1, "revenue growth|sales growth|revenue grows|revenue growing|revenues growing|sales growing"),
     "eps_growth": ("EPS growth 1y", "%", "epsgrowth.lasttwelvemonths", 1, None, 1, "eps growth|earnings growth"),
     "dividend_yield": ("Dividend yield", "%", "forward_dividend_yield", 1, "dividendYield", 1, "dividend yield|yield"),
     "perf_52w": ("52-week change", "%", "fiftytwowkpercentchange", 1, "52WeekChange", 100, "52 week change|52-week change|1 year return"),
@@ -1238,7 +1238,13 @@ def _screen(q: dict) -> list[dict]:
         parts.append(Q("gte", [sort, 0]))
     quotes: list[dict] = []
     for page in range(2 if rank["field"] == "mcap" else 4 if _size_floor(q) else 1):
-        args = (Q("and", parts), page * 250, sort, rank["dir"] == "asc")
+        # yfinance refuses an "and" of one: a request for a region alone
+        args = (
+            Q("and", parts) if len(parts) > 1 else parts[0],
+            page * 250,
+            sort,
+            rank["dir"] == "asc",
+        )
         try:
             r = _yahoo_screen(*args)
         except Exception as e:  # our session refused: yfinance's shared one
