@@ -666,7 +666,9 @@ def _brief(q: dict) -> dict:
 
 # Words no company name has in the middle of it: the text is a sentence, and
 # matching it against every name would cost a second per pause in the typing.
-_SENTENCE = re.compile(r"\w\s+(that|with|who|whose|which|where|if|should|could)\s+\w", re.IGNORECASE)
+_SENTENCE = re.compile(
+    r"\w\s+(that|with|who|whose|which|where|if|should|could)\s+\w", re.IGNORECASE
+)
 
 
 def _plan(text: str) -> tuple[dict, list[str], bool]:
