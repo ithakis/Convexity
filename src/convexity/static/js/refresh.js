@@ -307,13 +307,8 @@ async function rfFinish(state) {
     await loadViews();
     if (STATE.activeView && touched.has(STATE.activeView)) {
       // The live patch only upserts rows: re-read so removed constituents go.
-      try {
-        const d = await fetch(`/api/views/${encodeURIComponent(STATE.activeView)}`).then(r => r.json());
-        if (d.view && Array.isArray(d.view.rows) && !BUILD_STREAMING) { DATA = d.view.rows; render(); }
-      } catch (e) { /* keep the patched rows */ }
       // A refresh Yahoo mostly refused was not saved: the stamp says so.
-      const v = VIEWS[STATE.activeView];
-      if (v) $("#status").innerHTML = statusHtml(STATE.activeView, v.prices_at || v.saved_at, v.stale);
+      await showSavedRows();
       if (!REFRESH.degraded) toastNotAnswered();
       invalidateAnalyticsForTab(STATE.activeView);
       requestAnalytics({force: true});
@@ -325,6 +320,47 @@ async function rfFinish(state) {
   }
   REFRESH.touchedViews.clear();
   REFRESH.degraded = false;
+}
+
+/* The open portfolio's rows as they are on disk now, and their time. */
+async function showSavedRows() {
+  const name = STATE.activeView;
+  let rows = null;
+  try { rows = (await fetch(`/api/views/${encodeURIComponent(name)}`).then(r => r.json())).view?.rows; } catch (e) { /* keep what is shown */ }
+  if (name !== STATE.activeView) return;
+  if (Array.isArray(rows) && !BUILD_STREAMING) { DATA = rows; render(); }
+  const v = VIEWS[name];
+  if (v) $("#status").innerHTML = statusHtml(name, v.prices_at || v.saved_at, v.stale);
+}
+
+/* Automatic updates (auto_refresh.py) run hidden on the server. The page does
+   two things for them: it says when somebody is using it, and it reads again
+   what an update saved (notifyPoll brings their status every minute). */
+const AUTO = { seq: null, said: 0 };
+function autoActive(e) {
+  // A redraw under a still pointer also sends a move.
+  if (e.type === "pointermove" && !e.movementX && !e.movementY) return;
+  if (Date.now() - AUTO.said < 30000) return;
+  AUTO.said = Date.now();
+  fetch("/api/activity", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}).catch(() => {});
+}
+for (const t of ["pointerdown", "pointermove", "wheel", "keydown"]) document.addEventListener(t, autoActive, {passive: true, capture: true});
+
+async function autoSeen(auto) {
+  if (!auto || auto.seq === AUTO.seq) return;
+  const first = AUTO.seq === null || auto.seq < AUTO.seq;   // just opened, or the app restarted
+  if (!first && (REFRESH.id || BUILD_STREAMING)) return;    // next minute
+  AUTO.seq = auto.seq;
+  if (first) return;
+  const name = STATE.activeView, at = v => `${v?.saved_at}|${v?.prices_at}`, was = at(VIEWS[name]);
+  await loadViews();
+  renderTabs();
+  if (name === STATE.activeView && at(VIEWS[name]) !== was && !refreshNeeded()) {
+    await showSavedRows();
+    warmNewsSentiment();
+    requestAnalytics({replace: true});   // the old figures stay until the new ones are in
+  }
+  if (document.body.dataset.page === "investments") invLoad();
 }
 
 async function nsReloadTape() {

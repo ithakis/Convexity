@@ -1052,7 +1052,7 @@ def _prefs_allowed() -> dict:
 
 # Phase 9 (notifications): a switch and quiet hours, typed rather than
 # picked from a set. A time is "HH:MM", 24-hour.
-_PREF_BOOLS = ("notify_on", "quiet_on", "pf_chips_collapsed", "dist_mu")
+_PREF_BOOLS = ("auto_refresh", "notify_on", "quiet_on", "pf_chips_collapsed", "dist_mu")
 _PREF_TIMES = ("quiet_from", "quiet_to")
 # The stock window's σ/μ (options_density.py): numbers with bounds, so a typo
 # can't make the curve nonsense. Missing = the module's default.

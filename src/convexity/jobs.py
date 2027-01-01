@@ -416,6 +416,10 @@ def _run(job: Job) -> None:
             _run_events_phase(job)
             _finish(job, "cancelled" if job.cancel.is_set() else "done")
             return
+        if job.phases in (("daily",), ("prices",)):
+            _run_auto_phase(job)
+            _finish(job, "cancelled" if job.cancel.is_set() else "done")
+            return
         if job.phases == ("book",):
             _run_book_phase(job)
             _finish(job, "cancelled" if job.cancel.is_set() else "done")
@@ -476,13 +480,24 @@ def _answered(row: dict) -> bool:
     return persistence.is_whole(row) and not row.get("kept_from")
 
 
-def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> None:
+def _moved_on(job: Job, view: str, entries: str) -> bool:
+    """The portfolio was edited, renamed or deleted since the automatic update
+    began: saving the rows would undo that (or bring it back)."""
+    if not job.background or view == "__book__":  # save_view checks the book's own
+        return False
+    return persistence.load_watchlists().get(view) != entries
+
+
+def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> bool:
+    """Fetch one portfolio whole; True when it was saved."""
     job.phase = "quotes"
     entries = job.entries.get(view) or ""
     parts = _parse_entries(entries)
     rows: list[dict] = []
     started = False
-    for msg in stream_quotes(parts, cancel=job.cancel):
+    # A hidden update takes its time: one company at a time.
+    pace = {"workers": 1} if job.background else {}
+    for msg in stream_quotes(parts, cancel=job.cancel, **pace):
         if msg["type"] == "start":
             started = True
             # Reconcile rather than accumulate: swap this view's estimate for its
@@ -532,7 +547,7 @@ def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> 
             sum(job._actual_quotes.values())
             + sum(n for v, n in job._planned_quotes.items() if v not in job._actual_quotes),
         )
-        return
+        return False
 
     failed = sum(1 for r in rows if not _answered(r))
     ok = len(rows) - failed
@@ -546,6 +561,8 @@ def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> 
         # See _MAX_ERROR_FRACTION: never let an unattended job overwrite good
         # holdings with a batch Yahoo mostly failed to answer.
         reason = "degraded"
+    elif _moved_on(job, view, entries):
+        reason = "changed"
     else:
         # set_last=False: a background job must never repoint the
         # restore-on-launch target at whatever portfolio it happened to touch.
@@ -563,6 +580,7 @@ def _run_quotes_phase(job: Job, view: str, index: int, rows_by_symbol: dict) -> 
         failed=failed,
         reason=reason,
     )
+    return saved
 
 
 def _run_book_phase(job: Job) -> None:
@@ -638,6 +656,17 @@ def _run_events_phase(job: Job) -> None:
     job.emit("phase", phase="events", state="end", view=BOOK_VIEW, outcome=outcome)
 
 
+def _run_auto_phase(job: Job) -> None:
+    """The automatic updates (auto_refresh.py): the daily one of everything, or
+    the prices. Hidden and superseded like the passes above."""
+    from convexity import auto_refresh
+
+    name = job.phase = job.phases[0]
+    job.emit("phase", phase=name, state="start", view=None)
+    outcome = (auto_refresh.run_daily if name == "daily" else auto_refresh.run_prices)(job)
+    job.emit("phase", phase=name, state="end", view=None, outcome=outcome)
+
+
 def _run_news_phase(job: Job, rows_by_symbol: dict) -> None:
     from convexity import investments
 
@@ -650,7 +679,7 @@ def _run_news_phase(job: Job, rows_by_symbol: dict) -> None:
         job.set_count("news_total", 0)
         job.emit("phase", phase="news", state="skipped", reason="no symbols")
         return
-    context = job.context or _build_news_context(job, rows_by_symbol)
+    context = (None if job.background else job.context) or _build_news_context(job, rows_by_symbol)
     # Assign, don't bump: this is the authoritative count replacing the plan's
     # estimate (+1 for the market-wide read).
     job.set_count("news_total", len(symbols) + 1)
@@ -706,8 +735,9 @@ def _run_news_phase(job: Job, rows_by_symbol: dict) -> None:
                 sentiment=body.get("sentiment"),
             )
 
+    pace = {"workers": 1} if job.background else {}  # hidden: one company at a time
     result = _ns.refresh_sentiment(
-        symbols, context=context, progress_cb=_progress, cancel=job.cancel
+        symbols, context=context, progress_cb=_progress, cancel=job.cancel, **pace
     )
     investments.forget_page()  # the book's page carries these reads
     st = result.get("status") or {}
