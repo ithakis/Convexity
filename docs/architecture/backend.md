@@ -15,8 +15,34 @@ Sections: §4 (caching, data folder, persistence, symbol resolution, the streami
   pay the lookup cost once."
 - **`_FX_RATES_CACHE`** (30 min), **`_FX_HIST_CACHE`** (4 h),
   **`_FX_CCY_HIST_CACHE`** (4 h) — currency-specific caches.
+- **`prices.sqlite`** (`price_store.py`) — what `_bulk_close` downloaded, on
+  disk; see "Prices on disk" below. Also Finnhub's two monthly figures for a day.
 - **`_VIEWS_LOCK`, `_WATCHLISTS_LOCK`** — threading locks around the
   persistence JSON files. Always acquire before read-modify-write.
+
+### Prices on disk, and one Yahoo session (`price_store.py`, `yahoo.py`, 2027-01-01)
+The close caches used to live in memory only: every launch, and every half hour
+after it, downloaded years of history for every holding, benchmark and sector
+ETF. `_bulk_close` now keeps each `(symbol, window)` it downloads (1y to max; raw
+and adjusted apart, with OHLCV or dividends).
+
+- Checked within the half hour: used as it is, also after a relaunch. Older: one
+  month is fetched and joined on.
+- **A join must agree with the stored bars it overlaps** (`merge`: at least three
+  days, 2e-5 relative, never the last stored bar, which may be from mid-session).
+  A split or a dividend restates the past, so they disagree and the whole history
+  is fetched again. It is anyway once a week, or after a gap over 25 days.
+- **When Yahoo doesn't answer**, the adjusted path returns the stored closes,
+  records them in `cache.STALE_CLOSES`, and analytics warns "the prices stop at …";
+  it asks again within a minute. **The book's raw path never falls back**: My
+  Investments must not value today with an old price.
+- A Refresh of My Investments calls `price_store.expire`.
+- Plain numpy bytes and JSON, never pickle; any failure is a cache miss.
+
+**Every download goes through `yahoo.download`, never `yf.download`.** The latter
+opens a new session per call and installs it in yfinance's process-wide `YfData`,
+so the crumb no longer matches the cookie and every `.info` call running beside it
+gets a 401 and asks again.
 
 ### Where user data lives (`paths.py`)
 Nothing is ever written next to the code (an installed wheel once wrote the
@@ -115,6 +141,24 @@ as soon as it lands (`type: "start"`, then many `type: "row"`, then
 `type: "done"`). The frontend renders progressively — DO NOT add any
 heavy fetches (recommendations, EBITDA history, etc.) to this path.
 Heavy data goes through `/api/detail` (per-row click) or analytics.
+
+Beside the rows, `quick_prices` asks for all the closes in one download and comes
+as `type: "prices"`, usually first: a table has its prices in seconds, while a row
+costs about a dozen requests. Both paths use `_price_fields`, so the numbers agree.
+
+**A row Yahoo refuses never replaces a good one** (2027-01-01). `_keep_last_good`
+hands back the last good row saved in any portfolio with this refresh's price,
+marked `kept_from`; a share never fetched before is `partial` (only its price), or
+the error. `persistence.is_whole` tells a fetched row from those, `jobs._answered`
+still counts them as failures (so the 20% rule holds), and `save_view` is the last
+gate: it keeps a good saved row over a failed one.
+
+**Opening a saved portfolio updates its prices only** (`POST /api/view-prices`,
+`fetcher.update_rows`): one download, and arithmetic for what moves with the price
+(`reprice`: market cap, multiples, yields). Rows that failed when they were saved,
+and a share split since (`reprice` returns None), are fetched whole. It writes
+`prices_at` beside the view's `saved_at` (when the rows were fetched whole), and
+nothing when the view was saved again meanwhile (`update_view_prices`).
 
 `fetch_one` returns this dict shape (every key shows up downstream):
 ```
@@ -605,6 +649,7 @@ before that (and never for a row with no mean target: no coverage, a fund).
 
 **POST**
 - `/api/quotes-stream` (preferred) — NDJSON streaming, the fast path
+- `/api/view-prices`               — `{name}`: a saved view's rows at today's prices, NDJSON (`fetcher.update_rows`)
 - `/api/search`                    — company search `{q}` or `{query}` (an edited chip set), `{offset}` — §6
 - `/api/watchlists`                — upsert `{name, entries}`
 - `/api/prefs`                     — merge `{default_ccy?, inv_benchmark?}` into `prefs.json` (null removes a key); answers what is saved

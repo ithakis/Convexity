@@ -706,6 +706,71 @@ def _apply_research_detail(out: dict, symbol: str) -> None:
         out["research_n"] = row.get("n_analysts")
 
 
+def _price_fields(close: pd.Series, volume: float | None) -> dict:
+    """Everything in a row that comes from its closes: price, returns, range,
+    sparkline, technicals. Shared by `fetch_one` and the prices-only paths
+    (`quick_prices`), so both show the same numbers."""
+    out: dict = {}
+    last = float(close.iloc[-1])
+    prev_close = float(close.iloc[-2]) if len(close) >= 2 else last
+    out["price"] = last
+    out["change_abs_1d"] = last - prev_close
+    out["pct_1d"] = (last / prev_close - 1.0) * 100.0 if prev_close else None
+    # 2-day return: trading bars, not calendar days (unlike pct_1w and
+    # friends below, which are calendar offsets). Over a 2-bar horizon a
+    # calendar window would silently swallow weekends and holidays.
+    prev2 = float(close.iloc[-3]) if len(close) >= 3 else None
+    out["pct_2d"] = (last / prev2 - 1.0) * 100.0 if prev2 else None
+    out["pct_1w"] = _pct_change(close, 7)
+    out["pct_1m"] = _pct_change(close, 30)
+    out["pct_3m"] = _pct_change(close, 91)
+    out["pct_6m"] = _pct_change(close, 182)
+    out["pct_ytd"] = _ytd_change(close)
+    out["pct_1y"] = _pct_change(close, 365)
+
+    last_year = close[close.index >= (close.index[-1] - pd.Timedelta(days=365))]
+    if not last_year.empty:
+        out["w52_high"] = float(last_year.max())
+        out["w52_low"] = float(last_year.min())
+    ath = float(close.max())
+    out["ath"] = ath
+    out["delta_ath"] = (last / ath - 1.0) * 100.0 if ath else None
+
+    out["sparkline"] = [float(x) for x in close.tail(252).to_list() if pd.notna(x)]
+    out["volume"] = volume
+    out["rsi_14"] = _rsi(close, 14)
+    out["macd_hist_pct"] = _macd_hist_pct(close)
+    out["bb_pct_b"] = _bollinger_pct_b(close)
+
+    for n in (20, 50, 200):
+        if len(close) >= n:
+            sma_val = float(close.tail(n).mean())
+            out[f"sma_{n}"] = sma_val
+            out[f"above_sma_{n}"] = last > sma_val
+        else:
+            out[f"sma_{n}"] = None
+            out[f"above_sma_{n}"] = None
+
+    if len(close) >= 22:
+        out["above_1m"] = last > float(close.iloc[-22])
+    elif len(close) >= 2:
+        out["above_1m"] = last > float(close.iloc[0])
+    else:
+        out["above_1m"] = None
+
+    monthly = close.resample("ME").last().dropna().tail(12)
+    rs: list[float] = []
+    for ts in monthly.index:
+        window = close[(close.index <= ts) & (close.index >= ts - pd.Timedelta(days=365))]
+        if len(window) < 2:
+            continue
+        lo, hi = float(window.min()), float(window.max())
+        v = float(monthly.loc[ts])
+        rs.append(0.0 if hi == lo else (v - lo) / (hi - lo))
+    out["rs_rank"] = rs
+    return out
+
+
 def fetch_one(symbol: str, max_attempts: int = 3) -> dict:
     out: dict = {"symbol": symbol}
     last_err: str | None = None
@@ -730,67 +795,12 @@ def fetch_one(symbol: str, max_attempts: int = 3) -> dict:
                 time.sleep(0.7 + attempt * 1.2)
                 continue
 
-            last = float(close.iloc[-1])
-            prev_close = float(close.iloc[-2]) if len(close) >= 2 else last
-            out["price"] = last
-            out["change_abs_1d"] = last - prev_close
-            out["pct_1d"] = (last / prev_close - 1.0) * 100.0 if prev_close else None
-            # 2-day return: trading bars, not calendar days (unlike pct_1w and
-            # friends below, which are calendar offsets). Over a 2-bar horizon a
-            # calendar window would silently swallow weekends and holidays.
-            prev2 = float(close.iloc[-3]) if len(close) >= 3 else None
-            out["pct_2d"] = (last / prev2 - 1.0) * 100.0 if prev2 else None
-            out["pct_1w"] = _pct_change(close, 7)
-            out["pct_1m"] = _pct_change(close, 30)
-            out["pct_3m"] = _pct_change(close, 91)
-            out["pct_6m"] = _pct_change(close, 182)
-            out["pct_ytd"] = _ytd_change(close)
-            out["pct_1y"] = _pct_change(close, 365)
-
-            last_year = close[close.index >= (close.index[-1] - pd.Timedelta(days=365))]
-            if not last_year.empty:
-                out["w52_high"] = float(last_year.max())
-                out["w52_low"] = float(last_year.min())
-            ath = float(close.max())
-            out["ath"] = ath
-            out["delta_ath"] = (last / ath - 1.0) * 100.0 if ath else None
-
-            out["sparkline"] = [float(x) for x in close.tail(252).to_list() if pd.notna(x)]
             try:
-                out["volume"] = float(hist["Volume"].iloc[-1]) if "Volume" in hist else None
+                volume = float(hist["Volume"].iloc[-1]) if "Volume" in hist else None
             except Exception:
-                out["volume"] = None
-
-            out["rsi_14"] = _rsi(close, 14)
-            out["macd_hist_pct"] = _macd_hist_pct(close)
-            out["bb_pct_b"] = _bollinger_pct_b(close)
-
-            for n in (20, 50, 200):
-                if len(close) >= n:
-                    sma_val = float(close.tail(n).mean())
-                    out[f"sma_{n}"] = sma_val
-                    out[f"above_sma_{n}"] = last > sma_val
-                else:
-                    out[f"sma_{n}"] = None
-                    out[f"above_sma_{n}"] = None
-
-            if len(close) >= 22:
-                out["above_1m"] = last > float(close.iloc[-22])
-            elif len(close) >= 2:
-                out["above_1m"] = last > float(close.iloc[0])
-            else:
-                out["above_1m"] = None
-
-            monthly = close.resample("ME").last().dropna().tail(12)
-            rs: list[float] = []
-            for ts in monthly.index:
-                window = close[(close.index <= ts) & (close.index >= ts - pd.Timedelta(days=365))]
-                if len(window) < 2:
-                    continue
-                lo, hi = float(window.min()), float(window.max())
-                v = float(monthly.loc[ts])
-                rs.append(0.0 if hi == lo else (v - lo) / (hi - lo))
-            out["rs_rank"] = rs
+                volume = None
+            out.update(_price_fields(close, volume))
+            last = out["price"]
 
             info = _safe_info(tk)
             _row_fields(info, last, out)
@@ -845,13 +855,143 @@ def fetch_one(symbol: str, max_attempts: int = 3) -> dict:
     return out
 
 
+# ----------------------------- Prices only ----------------------------------
+
+# What moves with the price alone (same shares, same earnings): carried to a
+# new price by arithmetic until the next whole fetch.
+_WITH_PRICE = ("market_cap", "market_cap_usd", "pe_ratio", "forward_pe", "peg", "ps_ratio",
+               "price_book")  # fmt: skip
+_AGAINST_PRICE = ("dividend_yield", "fcf_yield")
+_SPLIT_LIKE = 0.25
+
+
+def _closes_2y(symbols: list[str]) -> dict[str, pd.Series]:
+    """Two years of closes for many symbols in one download (the analytics'
+    own cache and disk store), only those Yahoo answered for just now."""
+    from convexity import analytics
+    from convexity.cache import _BULK_CLOSE_CACHE, STALE_CLOSES
+
+    df = analytics._bulk_close(symbols, "2y", retry=False)
+    # Not asked one by one here (it would hold every price back), so a miss is
+    # not an answer yet: the analytics after this must ask properly.
+    for s in set(symbols) - set(df.columns):
+        _BULK_CLOSE_CACHE.pop((s, "2y"), None)
+    return {s: df[s].dropna() for s in df.columns if (s, "2y") not in STALE_CLOSES}
+
+
+def _price_part(symbol: str, close: pd.Series) -> dict:
+    from convexity.cache import _bulk_bars_get
+
+    bars = _bulk_bars_get(symbol, "2y")
+    vol = None
+    if bars is not None and len(bars) and "Volume" in bars.columns:
+        vol = _safe_num(bars["Volume"].iloc[-1])
+    return _price_fields(close, vol)
+
+
+def quick_prices(symbols: list[str]) -> dict[str, dict]:
+    """{symbol: its price fields} from one download, so a table has prices in
+    a second or two while the rows (about a dozen requests each) come in."""
+    try:
+        return {s: _price_part(s, c) for s, c in _closes_2y(symbols).items()}
+    except Exception as exc:
+        print(f"[prices] quick prices failed: {type(exc).__name__}: {exc}")
+        return {}
+
+
+def _at_price(row: dict, out: dict) -> dict:
+    was = _safe_num(row.get("price"))
+    k = out["price"] / was if was else 1.0
+    for f in _WITH_PRICE:
+        if _safe_num(row.get(f)) is not None:
+            out[f] = row[f] * k
+    for f in _AGAINST_PRICE:
+        if _safe_num(row.get(f)) is not None:
+            out[f] = row[f] / k
+    return out
+
+
+def reprice(row: dict, close: pd.Series, since: str) -> dict | None:
+    """A saved row at today's price. None when the share was split since (its
+    close on the day the row was saved is nowhere near the row's price): the
+    share count behind the market cap and the analysts' targets is then another
+    one, and the row must be fetched whole."""
+    out = {**row, **_price_part(row["symbol"], close)}
+    was = _safe_num(row.get("price"))
+    if not was:
+        return out
+    then = close[close.index <= pd.Timestamp(str(since)[:10])]
+    if len(then) and abs(float(then.iloc[-1]) / was - 1.0) > _SPLIT_LIKE:
+        return None
+    return _at_price(row, out)
+
+
+def update_rows(rows: list[dict], since: str):
+    """Bring a saved view's rows up to date on opening it. Yields
+    ``{"type": "prices", "rows"}`` (today's prices on the saved rows, one
+    download), then ``{"type": "row", "row"}`` for each row that needs a whole
+    fetch: one Yahoo refused when it was saved, or a share split since."""
+    from convexity import persistence
+
+    syms = [r["symbol"] for r in rows if r.get("symbol")]
+    closes = _closes_2y(syms)
+    fresh, again = [], []
+    for r in rows:
+        sym = r.get("symbol")
+        new = None
+        if sym and persistence.is_whole(r):
+            if sym not in closes:
+                continue
+            new = reprice(r, closes[sym], since)
+        if new is not None:
+            fresh.append(new)
+        if sym and (new is None or r.get("kept_from")):
+            again.append(sym)
+    yield {"type": "prices", "rows": fresh}
+    if not closes:
+        return  # Yahoo is out of reach: a whole fetch would only wait for the same
+    for msg in stream_quotes(again, resolve=False):
+        row = msg.get("row")
+        if persistence.is_whole(row) and not row.get("kept_from"):
+            yield {"type": "row", "row": row}
+
+
+def _keep_last_good(row: dict, prices: dict) -> dict:
+    """A row Yahoo refused: the last good one saved in any portfolio, with the
+    price this refresh did get, marked ``kept_from`` (when it was fetched). A
+    share never fetched before keeps its price (``partial``) or, without even
+    that, the error."""
+    from convexity import persistence
+
+    sym = row.get("symbol")
+    part = prices.get(sym)
+    try:
+        hit = persistence.last_saved_row(sym or "")
+    except Exception:
+        hit = None
+    if hit:
+        prior, at = hit
+        print(f"[quotes] {sym}: {row['error']}; kept the row saved {at[:16]}")
+        was = _safe_num(prior.get("price"))
+        if part and was and abs(part["price"] / was - 1.0) > _SPLIT_LIKE:
+            part = None  # maybe a split: a new price on the old share count is wrong
+        kept = _at_price(prior, {**prior, **part}) if part else prior
+        return {**kept, "kept_from": prior.get("kept_from") or at}
+    if part:
+        return {"symbol": sym, **part, "partial": True}
+    return row
+
+
 # ----------------------------- Quote streaming ------------------------------
 
 
 def stream_quotes(entries, *, workers: int = 5, cancel=None, resolve: bool = True):
     """Yield the NDJSON message bodies /api/quotes-stream has always written:
     ``{"type":"start", total, symbols}``, then one ``{"type":"row", row, done,
-    total}`` per symbol as it lands, then ``{"type":"done", total}``.
+    total}`` per symbol as it lands, then ``{"type":"done", total}``. One
+    ``{"type":"prices", rows}`` comes as soon as it is ready, usually
+    first: the price fields of every symbol from a single download. A symbol
+    Yahoo refuses comes as its last good row (`_keep_last_good`).
 
     Extracted from the route handler in v1.11.0 so the streaming endpoint and
     the background refresh job (jobs.py) run the SAME code rather than two
@@ -874,14 +1014,23 @@ def stream_quotes(entries, *, workers: int = 5, cancel=None, resolve: bool = Tru
     total = len(symbols)
     yield {"type": "start", "total": total, "symbols": symbols}
     if total:
-        pool = ThreadPoolExecutor(max_workers=max(1, min(workers, total)))
+        pool = ThreadPoolExecutor(max_workers=max(1, min(workers, total)) + 1)
         try:
+            quick = pool.submit(quick_prices, symbols)
             futures = {pool.submit(fetch_one, s): s for s in symbols}
             done = 0
-            for fut in as_completed(futures):
+            for fut in as_completed([quick, *futures]):
                 if cancel is not None and cancel.is_set():
                     break
+                if fut is quick:
+                    part = [{"symbol": s, **p} for s, p in fut.result().items()]
+                    if part:
+                        yield {"type": "prices", "rows": part}
+                    continue
                 row = fut.result()
+                if row.get("error"):
+                    # The quick prices were asked first, so this hardly waits.
+                    row = _keep_last_good(row, quick.result())
                 done += 1
                 yield {"type": "row", "row": row, "done": done, "total": total}
         finally:

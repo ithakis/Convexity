@@ -10,8 +10,11 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
-from convexity import analyst_targets
+from convexity import analyst_targets, price_store, yahoo
 from convexity.cache import (
+    _BULK_CLOSE_NEG_TTL,
+    _BULK_CLOSE_TTL,
+    STALE_CLOSES,
     _BULK_CLOSE_MISS,
     _CACHE_TTL_ANALYTICS,
     _bulk_bars_get,
@@ -401,7 +404,13 @@ def _bulk_close(
     ``retry=False`` skips the one-by-one retries (each sleeps up to ~5 s):
     for stand-in candidates, where a line Yahoo has no batch data for is
     simply not a candidate. On a book with two young listings the retries
-    were 16 of a cold page's 26 seconds (2026-10-12)."""
+    were 16 of a cold page's 26 seconds (2026-10-12).
+
+    What was downloaded is kept on disk (price_store.py): closes checked within
+    the cache's half hour are used as they are, older ones fetch the last month
+    only and join it on. When Yahoo doesn't answer at all, the adjusted path
+    falls back to the stored closes (``STALE_CLOSES``, which analytics reports);
+    the book's path never does, so it can't value today with an old price."""
     symbols = list(dict.fromkeys(symbols or []))
     if not symbols:
         return pd.DataFrame()
@@ -420,9 +429,14 @@ def _bulk_close(
         elif cached is not None and not cached.empty:
             out[s] = cached
 
-    def keep(sym: str, frame: pd.DataFrame) -> bool:
+    stored = price_store.load(to_fetch, key)
+    to_store: list[tuple[str, pd.DataFrame, float]] = []
+
+    def keep(
+        sym: str, frame: pd.DataFrame, at: float | None = None, full: float | None = None
+    ) -> bool:
         """Store one symbol's closes (and its bars or dividends); False when
-        the frame has none."""
+        the frame has none. ``at``: read from the disk, last checked then."""
         try:
             col = frame["Close"].dropna()
         except (KeyError, ValueError):
@@ -430,7 +444,10 @@ def _bulk_close(
         if col.empty:
             return False
         out[sym] = col
-        _bulk_close_put(sym, key, col)
+        _bulk_close_put(sym, key, col, at)
+        STALE_CLOSES.pop((sym, key), None)
+        if at is None:
+            to_store.append((sym, frame.loc[col.index], full or time.time()))
         if adjusted:
             _put_bars(sym, period_yf, frame.loc[col.index])
         else:
@@ -438,10 +455,10 @@ def _bulk_close(
             _dividends_put(sym, divs[divs > 0])
         return True
 
-    if to_fetch:
+    def fetch(syms: list[str], period_yf: str) -> dict[str, pd.DataFrame]:
         try:
-            df = yf.download(
-                tickers=to_fetch,
+            df = yahoo.download(
+                tickers=syms,
                 period=period_yf,
                 interval="1d",
                 auto_adjust=adjusted,
@@ -451,21 +468,55 @@ def _bulk_close(
                 progress=False,
             )
         except Exception:
-            df = None
-        got: set[str] = set()
-        if df is not None and not df.empty:
-            multi = isinstance(df.columns, pd.MultiIndex)
-            for s in to_fetch if multi else to_fetch[:1]:
-                try:
-                    if keep(s, df[s] if multi else df):
-                        got.add(s)
-                except KeyError:
-                    continue
+            return {}
+        if df is None or df.empty:
+            return {}
+        if not isinstance(df.columns, pd.MultiIndex):
+            return {syms[0]: df}
+        have = set(df.columns.get_level_values(0))
+        return {s: df[s] for s in syms if s in have}
 
-        missing = [s for s in to_fetch if s not in got]
+    def from_disk(sym: str) -> bool:
+        """Yahoo didn't answer: the closes of the last time it did, asked
+        for again in a minute."""
+        if not adjusted or sym not in stored:
+            return False
+        at = time.time() - _BULK_CLOSE_TTL + _BULK_CLOSE_NEG_TTL
+        if not keep(sym, stored[sym][0], at=at):
+            return False
+        STALE_CLOSES[(sym, key)] = str(out[sym].index[-1])[:10]
+        return True
+
+    now = time.time()
+    for s, (bars, checked, _) in stored.items():
+        if now - checked <= _BULK_CLOSE_TTL:
+            keep(s, bars, at=checked)
+    recent = [s for s in to_fetch if s not in out and s in stored
+              and price_store.can_top_up(stored[s][0], stored[s][2])]  # fmt: skip
+    if recent:
+        frames = fetch(recent, price_store.TOP_UP)
+        for s, frame in frames.items():
+            if "Close" not in frame.columns:
+                continue
+            whole = price_store.merge(stored[s][0], frame[frame["Close"].notna()], key)
+            if whole is not None:
+                keep(s, whole, full=stored[s][2])
+        if not any("Close" in f and f["Close"].notna().any() for f in frames.values()):
+            # Not one answer: Yahoo is out of reach, and asking for each name
+            # again would only make the page wait for the same.
+            for s in recent:
+                from_disk(s)
+
+    to_fetch = [s for s in to_fetch if s not in out]
+    if to_fetch:
+        for s, frame in fetch(to_fetch, period_yf).items():
+            keep(s, frame)
+
+        missing = [s for s in to_fetch if s not in out]
         if not retry:
             for s in missing:
-                _bulk_close_put(s, key, pd.Series(dtype=float))
+                if not from_disk(s):
+                    _bulk_close_put(s, key, pd.Series(dtype=float))
             missing = []
 
         def retry_one(i: int, s: str) -> None:
@@ -482,7 +533,8 @@ def _bulk_close(
                 except Exception:
                     pass
                 time.sleep(0.6 * (attempt + 1))
-            _bulk_close_put(s, key, pd.Series(dtype=float))
+            if not from_disk(s):
+                _bulk_close_put(s, key, pd.Series(dtype=float))
 
         # Four at a time (Ticker.history keeps its state per object, unlike
         # yf.download): one after another, a delisted name or two cost ~5 s
@@ -491,6 +543,7 @@ def _bulk_close(
             with ThreadPoolExecutor(max_workers=min(4, len(missing))) as pool:
                 list(pool.map(retry_one, range(len(missing)), missing))
 
+    price_store.save(key, to_store)
     if not out:
         return pd.DataFrame()
     return pd.concat(out, axis=1).sort_index()
@@ -1446,6 +1499,11 @@ def _analyze(rows, weight_sets, period, display_ccy, rebalance, tc_bps, as_trade
     missing = [s for s in symbols if s not in wide.columns]
     if missing:
         warnings.append(f"No price history for: {', '.join(missing)}")
+    old = {s: d for s in symbols if (d := STALE_CLOSES.get((s, warmup_yf)))}
+    if old:
+        who = ", ".join(old) if len(old) < 6 else f"{len(old)} holdings"
+        warnings.append(f"Yahoo isn't answering for {who}: the prices stop at "
+                        f"{_when(min(old.values()))}.")  # fmt: skip
     active = [s for s in symbols if s in wide.columns]
     if not active:
         return {"error": "no price history for portfolio", "warnings": warnings}
@@ -1828,7 +1886,7 @@ def _analyze(rows, weight_sets, period, display_ccy, rebalance, tc_bps, as_trade
             "risk": mpt.risk_parts(risk_rets, weights),
             "warnings": warnings,
         }
-        _cache_put(per_set_cache_keys[name], out_one, ttl=_CACHE_TTL_ANALYTICS)
+        _cache_put(per_set_cache_keys[name], out_one, ttl=60.0 if old else _CACHE_TTL_ANALYTICS)
         results[name] = out_one
 
     return results

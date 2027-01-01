@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 import yfinance as yf
 
+from convexity import yahoo
 from convexity.cache import (
     _FX_CCY_HIST_CACHE,
     _FX_CCY_HIST_TTL,
@@ -81,7 +82,7 @@ def _fx_usd_series(ccy: str, period_yf: str) -> pd.Series | None:
     if hit and (time.time() - hit[0]) < _FX_CCY_HIST_TTL:
         return hit[1]
     try:
-        df = yf.download(f"{ccy}USD=X", period=period_yf, auto_adjust=True, progress=False)
+        df = yahoo.download(f"{ccy}USD=X", period=period_yf, auto_adjust=True, progress=False)
         if isinstance(df.columns, pd.MultiIndex):
             df = df.droplevel(1, axis=1)
         series = df["Close"].dropna() if "Close" in df.columns else pd.Series(dtype=float)
@@ -258,7 +259,7 @@ def fx_rates(base: str = "USD") -> dict:
     syms = [_fx_pair_symbol(base, q) for q in quotes]
     out: dict[str, float] = {base: 1.0}
     try:
-        df = yf.download(
+        df = yahoo.download(
             tickers=syms,
             period="5d",
             interval="1d",
@@ -328,7 +329,7 @@ def fx_index_history(base: str, period: str = "1y") -> list:
         others = list(_FX_BASKET_MAJORS)
     syms = [_fx_pair_symbol(base, c) for c in others]
     try:
-        df = yf.download(
+        df = yahoo.download(
             tickers=syms,
             period=download_period,
             interval="1d",

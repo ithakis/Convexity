@@ -5,9 +5,10 @@ and daily FX multipliers. yfinance is stubbed; public tickers only."""
 import numpy as np
 import pandas as pd
 import pytest
+from yfinance.data import YfData
 
 from convexity import analytics as A
-from convexity import cache
+from convexity import cache, price_store
 from convexity import fx as F
 
 
@@ -38,6 +39,7 @@ def test_default_bulk_close_call_is_unchanged(monkeypatch):
     calls = []
 
     def download(**kw):
+        assert kw.pop("session") is YfData()._session  # the app's one session (yahoo.py)
         calls.append(kw)
         return _frame(kw["tickers"], raw=False)
 
@@ -73,15 +75,19 @@ def test_raw_closes_are_cached_apart_with_their_dividends(monkeypatch):
     assert list(A._bulk_close(["AAPL"], "1Y")["AAPL"]) == [99.0, 100.0, 101.0]
 
 
-def test_raw_closes_refetch_when_only_the_dividends_expired(monkeypatch):
+def test_raw_closes_come_with_their_dividends_when_only_those_expired(monkeypatch):
     calls = []
     monkeypatch.setattr(
         A.yf, "download", lambda **kw: calls.append(kw) or _frame(kw["tickers"], raw=True)
     )
     A._bulk_close(["AAPL"], "1Y", adjusted=False)
     cache._DIVIDENDS_CACHE.clear()
+    A._bulk_close(["AAPL"], "1Y", adjusted=False)  # both from the disk, just checked
+    assert len(calls) == 1 and list(A.dividends_cached("AAPL")) == [0.5]
+    cache._DIVIDENDS_CACHE.clear()
+    price_store.expire(["AAPL"])  # what a Refresh does
     A._bulk_close(["AAPL"], "1Y", adjusted=False)
-    assert len(calls) == 2 and A.dividends_cached("AAPL") is not None
+    assert len(calls) == 2 and list(A.dividends_cached("AAPL")) == [0.5]
 
 
 def test_carino_link_adds_up_to_the_compounded_total():

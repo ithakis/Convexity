@@ -1036,6 +1036,8 @@ def _yahoo_fetch(q: str, timeout: float) -> tuple:
 
     import yfinance as yf
 
+    from convexity import yahoo
+
     def work():
         df = yf.Lookup(q).get_all(count=25)
         if df is None or not len(df):
@@ -1047,7 +1049,7 @@ def _yahoo_fetch(q: str, timeout: float) -> tuple:
         ][:12]  # fmt: skip
         if not rows:
             return ()
-        closes = yf.download([t for t, _ in rows], period="3mo", auto_adjust=False,
+        closes = yahoo.download([t for t, _ in rows], period="3mo", auto_adjust=False,
                              progress=False, threads=True)["Close"]  # fmt: skip
         seen = closes.notna().sum() if hasattr(closes, "notna") else {}
         # The fullest name among the lines stands for the company ("RICHTER"
