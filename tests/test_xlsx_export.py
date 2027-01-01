@@ -16,7 +16,7 @@ import yfinance as yf
 from openpyxl import load_workbook
 
 from convexity import analytics, fetcher
-from convexity import xlsx_export as xe  # noqa: E402
+from convexity import xlsx_export as xe
 
 
 def _fetch_one_keys() -> set[str]:

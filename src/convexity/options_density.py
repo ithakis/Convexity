@@ -1101,10 +1101,9 @@ def _fetch_policy() -> None:
             _POLICY.update(t=now, rates=rates)
         path = paths.state_file("policy_rates")
         with contextlib.suppress(Exception):
-            path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"t": now, "rates": rates}), encoding="utf-8")
-            tmp.replace(path)
+            from convexity.persistence import _atomic_write
+
+            _atomic_write(path, json.dumps({"t": now, "rates": rates}))
     except Exception as e:
         with _POLICY_LOCK:
             _POLICY["failed_at"] = time.time()

@@ -15,20 +15,16 @@ about on every launch. A failed read tries again in ``RETRY_S``.
 from __future__ import annotations
 
 import json
-import os
-import threading
 import time
 from datetime import datetime
 
-from convexity import paths
+from convexity import background, paths
 from convexity.persistence import _atomic_write
 
 STALE_S = 3 * 86400  # a read this old is worth replacing
 RETRY_S = 6 * 3600  # after a failed read
 FIRST_TICK_S = 300  # after launch: the page, its warm-ups and the owner go first
 TICK_S = 300
-
-_STATE: dict = {"thread": None, "stop": threading.Event()}
 
 
 def _path():
@@ -132,10 +128,7 @@ def run_pass(job) -> str:
 
 def tick(now: float | None = None, *, submit=None):
     """Start a pass if something is due and nothing else is running."""
-    from convexity import jobs
-
-    running = jobs.current()
-    if running is not None and not running.is_terminal():
+    if background.busy():
         return None
     if not due(now):
         return None
@@ -143,36 +136,8 @@ def tick(now: float | None = None, *, submit=None):
 
 
 def _submit():
-    from convexity import jobs
-
-    return jobs.submit(scope="current", phases=["newsread"], days=7,
-                       entries_by_view={jobs.BOOK_VIEW: ""}, context={"background": True})  # fmt: skip
+    return background.submit("newsread")
 
 
-def _loop() -> None:
-    stop = _STATE["stop"]
-    if stop.wait(FIRST_TICK_S):
-        return
-    while True:
-        try:
-            tick()
-        except Exception as exc:  # the scheduler outlives any one bad tick
-            print(f"[news_watch] tick failed: {type(exc).__name__}: {exc}")
-        if stop.wait(TICK_S):
-            return
-
-
-def start() -> None:
-    """Start the scheduler thread once (server.start_server, both modes)."""
-    if os.environ.get("CONVEXITY_LONGRUN") == "0":  # the test suite's servers
-        return
-    t = _STATE["thread"]
-    if t is not None and t.is_alive():
-        return
-    _STATE["stop"].clear()
-    _STATE["thread"] = threading.Thread(target=_loop, name="news-watch", daemon=True)
-    _STATE["thread"].start()
-
-
-def stop() -> None:
-    _STATE["stop"].set()
+SCHEDULER = background.Scheduler("news_watch", lambda: tick(), first_s=FIRST_TICK_S, every_s=TICK_S,
+                                 env="CONVEXITY_LONGRUN")  # fmt: skip

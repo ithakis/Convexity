@@ -305,7 +305,10 @@ def test_seeded_demo_book_replays_through_the_engine():
     s = b["series"]
     assert s["value"][-1] == pytest.approx(h["value"], abs=0.01)
     assert s["invested"][-1] == pytest.approx(h["net_deposits"], abs=0.01)
-    assert all(isinstance(h[k][p], float) for k in ("twr", "bench_twr", "mwr") for p in inv.PERIODS)
+    # Every period with a session in it (on 1 January the year to date has none yet).
+    spans = [p for p, i in inv.period_starts(s["dates"]).items() if i < len(s["dates"]) - 1]
+    assert len(spans) >= len(inv.PERIODS) - 1
+    assert all(isinstance(h[k][p], float) for k in ("twr", "bench_twr", "mwr") for p in spans)
     # FX split only for holdings quoted in another currency.
     assert pos["MSFT"]["profit_fx"] is None
     assert pos["VWCE.DE"]["profit_price"] + pos["VWCE.DE"]["profit_fx"] == pytest.approx(

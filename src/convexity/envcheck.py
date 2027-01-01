@@ -148,7 +148,7 @@ def format_report(missing: list[Requirement]) -> str:
     return "\n".join(lines)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main() -> int:
     """CLI used by install.sh / install.ps1 to verify a fresh install."""
     missing = check()
     print(format_report(missing))

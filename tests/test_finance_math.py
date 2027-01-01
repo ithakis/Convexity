@@ -498,7 +498,7 @@ def test_analyst_views_are_small_relative_tilts_with_the_dividend(monkeypatch):
         lambda s, row=None: {"price": 100.0, "target_mean": 108.0, "n_analysts": 10},
     )
     by_sym = {"A": {"dividend_yield": 0.03}, "B": {}}
-    views, detail, ref = frontier._analyst_views(["A", "B"], by_sym, rf=0.04)
+    views, detail, ref = frontier._analyst_views(["A", "B"], by_sym)
     assert "q" not in views["A"] and views["A"]["alpha"] > views["B"]["alpha"]
     cap = at.IC_PRIOR * at.SIGMA_XS * at.Z_CAP
     assert all(abs(v["alpha"]) <= cap + 1e-12 for v in views.values())

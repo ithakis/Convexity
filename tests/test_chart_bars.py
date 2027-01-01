@@ -161,16 +161,3 @@ def test_put_bars_drops_duplicate_dates(monkeypatch):
     idx = pd.DatetimeIndex(["2026-01-05", "2026-01-05", "2026-01-06"])
     analytics._put_bars("D", "2y", _bars([1.0, 2.0, 3.0]).set_axis(idx))
     assert not store["D"].index.duplicated().any() and store["D"]["Close"].iloc[0] == 2.0
-
-
-def test_chart_type_frontend_contract():
-    js = (_STATIC / "app.js").read_text(encoding="utf-8")
-    css = (_STATIC / "style.css").read_text(encoding="utf-8")
-    html = (_STATIC / "index.html").read_text(encoding="utf-8")
-    # HLC area is the default the user chose.
-    assert 'return CHART_TYPES.some(t => t[0] === v) ? v : "hlc";' in js
-    # The high line's colour exists in every theme (light/:root, dark, bloomberg).
-    assert css.count("--hlc-hi:") >= 3
-    assert 'id="pf-show-vol"' in html and 'wireOverlayPill("#pf-show-vol", "showVol")' in js
-    # The approximation is explained in Settings → About, not on the chart.
-    assert 'id: "chart-bars"' in js

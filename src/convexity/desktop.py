@@ -209,7 +209,7 @@ class _Splash(QSplashScreen):
         self.stage = stage
         self.target = max(self.target, target)
 
-    def drawContents(self, painter: QPainter) -> None:  # noqa: N802 (Qt override)
+    def drawContents(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         bar_x, bar_y, bar_w, bar_h = 90, 300, 300, 5
@@ -235,7 +235,7 @@ class _Splash(QSplashScreen):
         painter.setPen(QColor(_TEXT))
         painter.drawText(QRect(bar_x, 314, bar_w, 20), Qt.AlignmentFlag.AlignRight, pct)
 
-    def mousePressEvent(self, event) -> None:  # noqa: N802 (Qt override)
+    def mousePressEvent(self, event) -> None:
         # QSplashScreen hides itself on click by default — an impatient click
         # would make the app look like it vanished. Swallow it instead.
         event.accept()

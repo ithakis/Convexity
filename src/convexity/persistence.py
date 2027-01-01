@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from convexity import paths
-from convexity.helpers import _dedupe_rows_by_symbol, _json_default
+from convexity.helpers import _dedupe_rows_by_symbol, _json_default, finite_num
 
 
 def _atomic_write(path: Path, body: str) -> None:
@@ -331,12 +331,6 @@ _SOURCE_PARAMS = ("lookback", "alpha", "rf", "fully_invested", "cov_model", "hai
 _SOURCE_POINT = ("ret", "ret_net", "cvar30", "vol", "mdd")
 
 
-def _finite(v) -> float | None:
-    if isinstance(v, bool) or not isinstance(v, int | float):
-        return None
-    return float(v) if math.isfinite(v) else None
-
-
 def _short_text(v, most: int) -> str | None:
     return v[:most] if isinstance(v, str) and v.isprintable() else None
 
@@ -360,19 +354,19 @@ def clean_preset_source(src) -> dict | None:
             v = src["params"].get(k)
             if isinstance(v, bool):
                 prm[k] = v
-            elif (f := _finite(v)) is not None:
+            elif (f := finite_num(v)) is not None:
                 prm[k] = f
             elif (t := _short_text(v, 16)) is not None:
                 prm[k] = t
         out["params"] = prm
     for blk, keys in (("point", _SOURCE_POINT), ("current", _SOURCE_POINT)):
         if isinstance(src.get(blk), dict):
-            out[blk] = {k: f for k in keys if (f := _finite(src[blk].get(k))) is not None}
+            out[blk] = {k: f for k in keys if (f := finite_num(src[blk].get(k))) is not None}
     if isinstance(src.get("held_out"), list):
         held = []
         for x in src["held_out"][:200]:
             sym = _short_text(x.get("symbol"), 32) if isinstance(x, dict) else None
-            w = _finite(x.get("weight")) if isinstance(x, dict) else None
+            w = finite_num(x.get("weight")) if isinstance(x, dict) else None
             if sym and w is not None and 0.0 <= w <= 1.0:
                 held.append({"symbol": sym.strip().upper(), "weight": w})
         out["held_out"] = held
@@ -509,7 +503,7 @@ def clean_whatif(block) -> dict | None:
     for sym, w in (
         (block.get("origin") or {}).items() if isinstance(block.get("origin"), dict) else ()
     ):
-        if isinstance(sym, str) and (f := _finite(w)) is not None and f >= 0:
+        if isinstance(sym, str) and (f := finite_num(w)) is not None and f >= 0:
             origin[sym.strip().upper()] = f
     ids = block.get("entry_ids")
     return {

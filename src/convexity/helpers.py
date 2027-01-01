@@ -63,6 +63,11 @@ def _resolve_secret(env_var: str) -> tuple[str, str | None]:
     return "", None
 
 
+def env_off(name: str) -> bool:
+    """Is the switch ``name`` set to 0 / false / no / off?"""
+    return os.environ.get(name, "").strip().lower() in ("0", "false", "no", "off")
+
+
 def _load_local_secret(env_var: str) -> str:
     """Resolve a secret: env var, then ``config.json`` in the data dir. Shared
     by finnhub_adapter.py, news_sentiment.py and keys.py so all resolve

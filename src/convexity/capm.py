@@ -146,7 +146,6 @@ MIN_BSWA = 252  # joint price points for BSWA (the backtest's rule)
 MIN_OLS = 151  # ... for the 1-year daily OLS below that; fewer = prior
 GLITCH = 1.0  # |log return| above this is a data glitch, not a move
 SPIKE = 0.15  # ... and one this big that the next bar undoes (a bad print)
-TTL_DAYS = 1  # a beta is recomputed once a day
 # Shrink scales (2026-10-27 study, below ``finish``): the effective weight is
 # shrink x LIQ x WEEKLY, recorded per estimate as ``w_scale``.
 LIQ_Z0 = 0.25  # zero-return share at which a daily beta is all prior

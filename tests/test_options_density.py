@@ -5,6 +5,7 @@ A flat-vol chain has a known answer: the risk-neutral density is lognormal
 with that vol, so every tilt can be checked against its targets."""
 
 import datetime as dt
+import functools
 import math
 import time
 
@@ -715,6 +716,9 @@ def bis(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", fake)
     monkeypatch.setattr(od, "_POLICY", {"t": 0.0, "failed_at": 0.0, "rates": None})
     monkeypatch.setattr(od, "_rate", lambda: 0.04)
+    # The rows above are dated October 2026: read them as of then, or they age out.
+    parse = functools.partial(od._parse_bis, today=dt.date(2026, 10, 26))
+    monkeypatch.setattr(od, "_parse_bis", parse)
     monkeypatch.setattr(od, "_spawn", lambda fn: fn())  # the background refresh, inline
     fake.calls = calls
     return fake

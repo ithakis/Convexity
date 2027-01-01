@@ -840,7 +840,7 @@ def _items(page: dict, rules: dict, today: date, checked: set[str], plans: dict 
                     f"{p['name']} {'rose' if dp > 0 else 'fell'} {_pct(dp)} on {_day(dd)}",
                     f"{abs(z):.1f}σ · its usual day moves {finite_num(m.get('sigma_pct')) or 0:.1f}%",
                     [p["symbol"]], value=z, pct=dp, day=dd)  # fmt: skip
-        if on("divergence") and _divergence(p, x, lim["divergence"], today, add):
+        if on("divergence") and _divergence(p, x, lim["divergence"], add):
             checked.add(f"divergence|{p['symbol']}")
     got = _plan_items(held, plans, on, today, checked, add)
     if fired is not None:
@@ -862,7 +862,7 @@ _TIER = {"very_bullish": "very bullish", "bullish": "bullish", "bearish": "beari
          "very_bearish": "very bearish"}  # fmt: skip
 
 
-def _divergence(p: dict, x: dict, limit: float, today: date, add) -> bool:
+def _divergence(p: dict, x: dict, limit: float, add) -> bool:
     """The News read leans one way while the week's price went the other by
     more than ``limit`` sigmas. Cache only: whatever the last News refresh
     scored, never a model call; a read older than its own window is ignored.

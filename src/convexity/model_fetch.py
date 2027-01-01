@@ -45,6 +45,7 @@ import urllib.request
 from pathlib import Path
 
 from convexity import paths
+from convexity.helpers import env_off
 
 MODEL_VERSION = "mlsent-v1.1"  # must equal ml_sentiment.ARTIFACT_VERSION (tested)
 MODEL_URL = (
@@ -110,12 +111,7 @@ def target_dir() -> Path:
 
 
 def disabled() -> bool:
-    return os.environ.get("CONVEXITY_MODEL_DOWNLOAD", "").strip().lower() in (
-        "0",
-        "false",
-        "no",
-        "off",
-    )
+    return env_off("CONVEXITY_MODEL_DOWNLOAD")
 
 
 def source_url() -> str:

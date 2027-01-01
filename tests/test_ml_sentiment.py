@@ -40,13 +40,13 @@ for _mod in ("lightgbm", "sklearn"):
             pytrace=False,
         )
 
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import scipy.sparse as sp  # noqa: E402
+import numpy as np
+import pandas as pd
+import scipy.sparse as sp
 
-from convexity import ml_features as mf  # noqa: E402
-from convexity import ml_sentiment as ms  # noqa: E402
-from convexity.relevance import is_boilerplate, relevance_score  # noqa: E402
+from convexity import ml_features as mf
+from convexity import ml_sentiment as ms
+from convexity.relevance import is_boilerplate, relevance_score
 
 
 @pytest.fixture(autouse=True)

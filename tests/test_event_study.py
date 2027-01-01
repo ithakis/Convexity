@@ -930,8 +930,8 @@ def test_tick_waits_for_a_running_job_and_for_something_due(monkeypatch):
 
 
 def test_the_scheduler_is_off_in_the_test_suite():
-    es.start()
-    assert es._STATE["thread"] is None
+    es.SCHEDULER.start()
+    assert es.SCHEDULER.thread is None
 
 
 def test_the_page_never_fetches_for_the_rail(monkeypatch):
@@ -955,7 +955,7 @@ def test_the_upcoming_window_is_45_days():
             "ex_div": (TODAY + timedelta(days=46)).isoformat(),
         }
     }
-    assert [u["type"] for u in es.upcoming(held, TODAY, dates, {})] == ["E"]
+    assert [u["type"] for u in es.upcoming(held, TODAY, dates)] == ["E"]
 
 
 def test_the_excel_events_sheet_gives_a_dividend_its_currency():

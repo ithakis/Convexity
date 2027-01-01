@@ -120,15 +120,15 @@ def test_non_finite_numbers_are_rejected():
 
 
 # ------------------------------------------------------------ app-side fetch
-import http.server  # noqa: E402
-import os  # noqa: E402
-import socket  # noqa: E402
-import threading  # noqa: E402
-import time  # noqa: E402
-import urllib.request  # noqa: E402
+import http.server
+import os
+import socket
+import threading
+import time
+import urllib.request
 from datetime import UTC
 
-from convexity import paths  # noqa: E402
+from convexity import paths
 
 
 class _Stub:
@@ -263,7 +263,7 @@ def _fails_and_keeps_previous(stub, tmp_path, mutate, reason, after=None):
     assert len(rp.anchor_scores(MV)) == 250  # the previous copy stays in use
 
 
-import re  # noqa: E402
+import re
 
 
 def _new_manifest(stub, **changes):

@@ -855,7 +855,7 @@ own crosshair. Rules that matter (owner feedback 2026-10-17 folded in):
   - **The card can't be clipped** by `#m-chart`'s `overflow: hidden`
     (`ehFitCard`, on open and on every refresh): past the chart's foot it scrolls
     inside (2330.TW's foreign-filer notes, the longest real case).
-  - `tests/test_frontend_earnings.py` holds these.
+  - `tests/test_frontend_contracts.py` holds the quota and link rules.
 
 - **Paths are bridges, not GBM** (`fcSimulate`): ends are stratified inverse-CDF
   draws from the drawn curve, so the end marginal is exact; the clock includes

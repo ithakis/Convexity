@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from convexity import fetcher, jobs, persistence  # noqa: E402
+from convexity import fetcher, jobs, persistence
 
 
 @pytest.fixture(autouse=True)
