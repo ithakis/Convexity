@@ -1,6 +1,6 @@
 """The whole page in a real browser, on made-up prices (tests/browser_app.py).
 
-Every other frontend check reads app.js as text, so a screen that stopped
+Every other frontend check reads the script as text, so a screen that stopped
 opening would pass them all. Each test here does what the owner does and looks
 for the result; any uncaught script error or server failure fails it too.
 

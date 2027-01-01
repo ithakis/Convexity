@@ -1,7 +1,7 @@
 """Static guards for the hover explanations in the frontend (#5, #7, #8).
 
 No JS runner in this repo (see test_frontend_overlays.py), so these read
-app.js / index.html as text. They catch the drift that is invisible in
+static/js / index.html as text. They catch the drift that is invisible in
 review: a new column or panel row that ships without its tip, or a
 [data-rich-tip] key with no provider behind it, which would silently show
 nothing on hover.

@@ -1,7 +1,7 @@
 """Guards for the overlay / body-scroll-lock contract in the frontend.
 
 There is no JS test runner in this repo, so these are static checks over
-app.js / index.html / style.css. That is enough, because the contract they
+static/js / index.html / style.css. That is enough, because the contract they
 protect is structural: every full-screen overlay must go through
 showOverlay()/hideOverlay() (which own the single nesting counter), and every
 overlay scroll container must contain its overscroll.

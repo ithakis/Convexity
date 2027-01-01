@@ -445,7 +445,7 @@ def test_failed_news_reads_are_counted_not_reported_as_done(
 
 
 def _unified_ratios(job):
-    """The exact quantity app.js's rfRender paints, per counted frame."""
+    """The exact quantity refresh.js's rfRender paints, per counted frame."""
     out = []
     for f in job.events_since(0)[0]:
         c = f.get("counts")

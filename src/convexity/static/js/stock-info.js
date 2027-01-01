@@ -378,9 +378,9 @@ function renderSections() {
     </div>
     <div class="m-sec full">
       <h3>Performance vs Benchmarks
-        ${betaC != null ? ` · β(SPY) <b style="color:var(--text); font-weight:700">${betaC.toFixed(2)}</b>` : ""}
-        ${corrC != null ? ` · ρ(SPY) <b style="color:var(--text); font-weight:700">${corrC.toFixed(2)}</b>` : ""}
-        ${betaSec != null ? ` · β(${sectorETF}) <b style="color:var(--text); font-weight:700">${betaSec.toFixed(2)}</b>` : ""}
+        ${betaC != null ? ` · <span class="sym-case">β(SPY)</span> <b style="color:var(--text); font-weight:700">${betaC.toFixed(2)}</b>` : ""}
+        ${corrC != null ? ` · <span class="sym-case">ρ(SPY)</span> <b style="color:var(--text); font-weight:700">${corrC.toFixed(2)}</b>` : ""}
+        ${betaSec != null ? ` · <span class="sym-case">β(${sectorETF})</span> <b style="color:var(--text); font-weight:700">${betaSec.toFixed(2)}</b>` : ""}
       </h3>
       <table class="m-perf">
         <thead><tr>
