@@ -39,10 +39,6 @@ function setTheme(name) {
    null-guarded so this no-ops when the overlay is closed. */
 function syncThemeControls(name) {
   name = name || getTheme();
-  const track = document.getElementById("ts-track");
-  if (track) track.classList.toggle("on", name !== "light");
-  const btn = document.getElementById("theme-switch");
-  if (btn) btn.classList.toggle("bbg", name === "bloomberg");
   document.querySelectorAll(".settings-seg-opt[data-theme-opt]").forEach(o => {
     o.classList.toggle("active", o.dataset.themeOpt === name);
   });

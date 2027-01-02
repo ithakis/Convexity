@@ -12,10 +12,11 @@
 <body data-page="research">
 
 <div class="topbar" id="topbar">
-  <button id="inv-btn" class="tab-btn" data-tip="Open My Investments: your real book (what you own, what it is worth, how it has done) and what needs your attention. (⌘/Ctrl+1)">My Investments</button>
-  <button id="edit-btn" class="tab-btn" data-tip="Open the portfolio workspace: saved tabs, the constituents editor, and the analytics area that belongs to each portfolio. (⌘/Ctrl+2)">Portfolios</button>
-  <button id="news-btn" class="tab-btn" data-tip="Open the News &amp; Sentiment dashboard: for every holding, the News read (what the news says, lens by lens) beside the Market read (how prices have reacted to news like this). (⌘/Ctrl+3)">News</button>
-  <button id="optimize" class="research-only" data-tip="Open the Portfolio Optimization workspace: trace the mean-CVaR efficient frontier from your holdings using Black-Litterman expected returns (market-cap equilibrium + analyst-target views), pick a risk/return point, and save the chosen weights as a preset. (⌘/Ctrl+4)">⚙ Optimize</button>
+  <button id="inv-btn" class="tab-btn" data-tip="Open My Investments: your real book (what you own, what it is worth, how it has done) and what needs your attention. (⌘/Ctrl+1)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="7.5" width="17" height="12" rx="2"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17"/></svg><span>My Investments</span></button>
+  <button id="edit-btn" class="tab-btn" data-tip="Open the portfolio workspace: saved tabs, the constituents editor, and the analytics area that belongs to each portfolio. (⌘/Ctrl+2)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 4 8.5 4.5L12 13 3.5 8.5Z"/><path d="m4 13 8 4.3L20 13"/></svg><span>Portfolios</span></button>
+  <button id="news-btn" class="tab-btn" data-tip="Open the News &amp; Sentiment dashboard: for every holding, the News read (what the news says, lens by lens) beside the Market read (how prices have reacted to news like this). (⌘/Ctrl+3)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h12.5v13H6a2 2 0 0 1-2-2Z"/><path d="M16.5 9.5H20v7a2 2 0 0 1-2 2M7.5 9.5H13M7.5 13H13"/></svg><span>News</span></button>
+  <span class="top-rule" aria-hidden="true"></span>
+  <button id="optimize" class="research-only" data-tip="Open the Portfolio Optimization workspace: trace the mean-CVaR efficient frontier from your holdings using Black-Litterman expected returns (market-cap equilibrium + analyst-target views), pick a risk/return point, and save the chosen weights as a preset. (⌘/Ctrl+4)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M8 16c.6-6 4-9 11-9.5"/><circle cx="11.3" cy="10" r="1.9" fill="currentColor" stroke="none"/></svg><span class="act-label">Optimize</span></button>
   <!-- One Refresh for the whole app (v1.11.0). Click (or R) refreshes the
        current portfolio: quotes first, then news + sentiment. Long-press for
        600ms (or Shift+R) refreshes EVERY saved portfolio, behind a dialog that
@@ -25,10 +26,10 @@
   <button id="refresh" class="refresh-btn" data-tip="Refresh this portfolio: quotes, then news &amp; sentiment. Runs in the background — you can keep working, and cancel from the status chip. Press and hold (or Shift+R) to refresh every saved portfolio.">
     <span class="rf-hold" id="rf-hold" aria-hidden="true"></span>
     <span class="rf-bar" id="rf-bar" aria-hidden="true"></span>
-    <span class="rf-label" id="rf-label">↻ Refresh</span>
+    <span class="rf-label"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5A8 8 0 1 0 18 17.3"/><path d="M20.5 5.5v6h-6"/></svg><span class="act-label" id="rf-label">Refresh</span></span>
   </button>
   <span class="rf-chip" id="rf-chip" hidden>
-    <span class="rf-chip-text" id="rf-chip-text"></span>
+    <span class="rf-chip-text"><span id="rf-chip-pct"></span><span id="rf-chip-text"></span></span>
     <!-- An SVG mark, not a "×" character: the glyph's size and baseline vary by
          system font, which is what made it sit off-centre in the pill. -->
     <button class="rf-chip-x" id="rf-chip-cancel" title="Cancel this refresh" aria-label="Cancel this refresh">
@@ -43,13 +44,14 @@
        contract are in xlsx_export.py's docstring: when new columns or analytics
        land in the UI, extend the export so it stays "everything you see" (the
        holdings total's rules are one function, analytics._holdings_totals). -->
-  <button id="export" data-tip="One Excel workbook with every saved portfolio and My Investments: a Read me with each portfolio in plain words, 1Y and 5Y performance against the S&P 500, risk, analysts, sectors, what drove the return and every holding. A Data sheet holds every figure with its unit, and each header explains its metric.">⬇ Export</button>
+  <button id="export" data-tip="One Excel workbook with every saved portfolio and My Investments: a Read me with each portfolio in plain words, 1Y and 5Y performance against the S&P 500, risk, analysts, sectors, what drove the return and every holding. A Data sheet holds every figure with its unit, and each header explains its metric."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M4.5 19.5h15"/></svg><span class="act-label">Export</span></button>
   <span class="spacer"></span>
   <span class="status" id="status">Idle</span>
   <span class="book-pill" id="book-pill"></span>
   <div class="fx-menu" id="fx-menu">
     <button class="fx-btn" id="fx-btn" type="button" title="Portfolio denomination currency">
       <span class="fx-btn-label" id="fx-btn-label">USD</span>
+      <svg class="bench-caret" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
     <div class="fx-dropdown" id="fx-dropdown" role="listbox" aria-hidden="true"></div>
     <div class="fx-hover" id="fx-hover" aria-hidden="true">
@@ -59,11 +61,10 @@
     </div>
   </div>
   <button class="theme-switch" id="theme-switch" title="Toggle theme (long-press for Bloomberg)" aria-label="Toggle theme">
-    <i class="ts-icon" id="ts-sun">&#9728;</i>
-    <span class="ts-track" id="ts-track"><span class="ts-thumb"></span></span>
-    <i class="ts-icon" id="ts-moon">&#9790;</i>
+    <svg class="ico" id="ts-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>
+    <svg class="ico" id="ts-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/></svg>
   </button>
-  <button class="gear-btn" id="settings-btn" data-tip="Settings: preferences, the guide to every feature and column, the backend log and About." aria-label="Settings, guide and about"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  <button class="gear-btn" id="settings-btn" data-tip="Settings: preferences, the guide to every feature and column, the backend log and About." aria-label="Settings, guide and about"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3c.4-1.8 3-1.8 3.4 0a1.7 1.7 0 0 0 2.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 0 0 1 2.5c1.8.4 1.8 3 0 3.4a1.7 1.7 0 0 0-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 0 0-2.6 1c-.4 1.8-3 1.8-3.4 0a1.7 1.7 0 0 0-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 0 0-1.1-2.6c-1.8-.4-1.8-3 0-3.4a1.7 1.7 0 0 0 1.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 0 0 2.5-1.1z"/><circle cx="12" cy="12" r="3"/></svg></button>
 </div>
 <div class="progress-wrap" id="progress-wrap"><div class="progress-bar" id="progress-bar"></div></div>
 
@@ -680,12 +681,12 @@
 
 <div class="cv-bar research-only" id="cv-bar">
   <!-- Every preset is a chip in this one row: the three built-ins, then your
-       own presets (green) in the order you created them. Deleting a preset
+       own presets in the order you created them. Deleting a preset
        lives in Settings > Column Presets so the bar carries nothing
        destructive. -->
   <div class="cv-seg" id="cv-builtins" role="tablist" aria-label="Column view"></div>
-  <button class="cv-fit-toggle" id="cv-fit-toggle" type="button" data-tip="Shrink column widths, chart cells, and table text just enough to keep the active view on screen." aria-pressed="false">Fit to screen</button>
-  <button class="cv-customize" id="cv-customize" type="button" title="Pick which columns to show">Customize…</button>
+  <button class="cv-fit-toggle" id="cv-fit-toggle" type="button" data-tip="Shrink column widths, chart cells, and table text just enough to keep the active view on screen." aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M20 5v14"/><path d="M8 12h8"/><path d="m10 9.5-2.5 2.5 2.5 2.5M14 9.5l2.5 2.5-2.5 2.5"/></svg>Fit to screen</button>
+  <button class="cv-customize" id="cv-customize" type="button" title="Pick which columns to show"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M9.2 5v14M14.8 5v14"/></svg>Customize</button>
   <!-- Built-in presets are edited in place and saved instantly, so "Modified"
        is informational: Save accepts the divergence and silences the flag,
        Reset restores the factory layout. Settings keeps the revert available

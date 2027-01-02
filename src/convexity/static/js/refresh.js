@@ -47,8 +47,8 @@ function rfRender() {
   if (!running) {
     bar.style.width = "0%";
     chip.hidden = true;
-    label.textContent = REFRESH.state === "cancelled" ? "↻ Cancelled"
-                      : REFRESH.state === "error" ? "↻ Failed" : "↻ Refresh";
+    label.textContent = REFRESH.state === "cancelled" ? "Cancelled"
+                      : REFRESH.state === "error" ? "Failed" : "Refresh";
     return;
   }
   // ONE bar across both phases. The server plans both denominators before the
@@ -65,7 +65,8 @@ function rfRender() {
   bar.style.width = `${pct}%`;
   label.textContent = REFRESH.state === "news" ? "News…" : REFRESH.state === "book" ? "Prices…"
                     : REFRESH.state === "quotes" ? "Quotes…" : "Starting…";
-  const parts = [`${pct}%`];
+  $("#rf-chip-pct").textContent = `${pct}%`;
+  const parts = [""];  // leads with the separator after the percentage
   if (c.quotes_total) parts.push(`${REFRESH.state === "book" ? "Prices" : "Quotes"} ${Math.min(c.quotes_done, c.quotes_total)}/${c.quotes_total}`);
   if (c.news_total) {
     parts.push(`News ${Math.min(c.news_done, c.news_total)}/${c.news_total}`
@@ -212,7 +213,7 @@ function rfHandle(msg) {
     case "rate_limited": {
       const who = msg.provider || "provider";
       const secs = msg.retry_in_s ? ` — retrying in ${Math.round(msg.retry_in_s)}s` : "";
-      $("#rf-chip-text").textContent = `waiting on ${who} rate limit${secs}`;
+      $("#rf-chip-text").textContent = ` · waiting on ${who} rate limit${secs}`;
       return;                      // don't let rfRender overwrite the notice
     }
     case "view_saved":

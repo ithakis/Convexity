@@ -75,11 +75,6 @@ dependency (loaded from CDN, used only for column-guide formulas).
   it fails or names holdings it couldn't read (`missing`). A missing risk share or
   contribution is a dash everywhere, never 0, and a holding without both is left
   out of Value for risk's best and worst. One hover card, `inv:drv`, serves every tab.
-- **The + Add button** (owner, 2026-11-02): cut corner to corner, the model
-  price red above, `#2c9c5c` below (white text measures 3.5:1 on it, 2.5:1 on
-  the table's dark-mode green), fixed in every theme. The cut is a gradient
-  with a tiny soft stop, never a drawn line; `border-box` keeps the same 22 px
-  height as Columns.
 - **⌘/Ctrl+1-4** switch the topbar's tabs left to right (the global keydown
   handler, by `e.code`, so a non-US layout still works). A key never toggles a
   tab shut, ⌘4 opens Optimize (from My Investments it goes through Portfolio
@@ -127,8 +122,8 @@ dependency (loaded from CDN, used only for column-guide formulas).
 - **The full screen's table never scrolls sideways** (owner, 2026-11-02). `.att-fs-main` is a size container and the table's rules are `@container` on the column's width, not `@media`: zoom and the rail both change it. Text wraps first, then Reports goes (760 px, it is also in Upcoming), then the bars and Below peak (620 px). Verify at 480-2880 px wide with `scrollWidth` on main, side and head; under 768 px the Browser pane emulates a phone at 980, so test those in a same-origin iframe.
 - **Holdings and Drivers are tabs (D1, owner's pick from mockups, 2026-11-02).**
   `.inv-hold-head` replaces the section kicker on this section only; `[data-inv-view]`
-  sets `INV.drivers` through `invHoldStill`. + Add is solid red everywhere
-  (`.inv-add-go`, the model price button's red); Columns is `.inv-htool`, greyed in
+  sets `INV.drivers` through `invHoldStill`. + Add is the page's main
+  action (`.inv-add-go`, `--pri`); Columns is `.inv-htool`, greyed in
   Drivers. `#inv-hold` is a size container: `@container` rules shorten names, then
   hide `avg`, `shares`, `price`, `month` + `contrib` (`td`/`th` carry `data-k`).
 - **One reading of a risk share** (`invShareText`, `invRiskVerdict`, `invHeldWeight`,
@@ -138,10 +133,8 @@ dependency (loaded from CDN, used only for column-guide formulas).
   export keeps exact values. Do not add a "when your book falls 1%" beta sentence:
   median R² .16 on this kind of book.
 - **The holdings block swaps alone** (`#inv-hold`, `invHoldStill`): table to Drivers, or tab to tab, never `invRender` (it forces a layout while the page is short, which pulled the scroll up). A shorter block gets just enough `min-height` to hold the scroll position.
-- **The Analysis button (owner's pick from mockups, 2026-11-04).** A `--cta` outline
-  with nothing inside, a faint blue on hover, holding a tiny Map (`.inv-glyph`) in solid
-  `currentColor`: white in dark mode, the text colour in light, where white would vanish.
-  It opens and closes the Map with no animation, the owner's call. The ⤢ stays solid `--cta`.
+- **The Analysis button** is a standard button holding a tiny Map (`.inv-glyph`) in solid
+  `currentColor`. It opens and closes the Map with no animation, the owner's call.
 - **The holding's hover card (`inv:drv`, mockup C, 2026-11-04)** is written for a first-time
   reader: what is left of every 100 in the display currency, and "out of 10" as dots. The
   gap in "It is in a drop now" is today's (`now_pct`) when the holding is in the book's
@@ -389,7 +382,7 @@ dependency (loaded from CDN, used only for column-guide formulas).
   Settings → Notifications reads and writes `/api/prefs`, never localStorage.
 
 ### The book in the Portfolio tab (`BOOK_KEY = "__book__"`)
-- When the book holds anything, `renderTabs()` pins a red pill "My
+- When the book holds anything, `renderTabs()` pins "My
   Investments" first (`.pf-tab-book`, colour `--book`, the theme's red). It is
   a **read-only mirror**: constituents are the open positions
   (`/api/investments/symbols` at startup, then `bookTabSync()` after every
@@ -1145,18 +1138,9 @@ Yahoo refused, for the pill's tooltip and one toast.
   sitting inside a dark-theme page. Verified in all three themes.
 - **Topbar single-class overrides lose the cascade.** `.topbar button` is
   (0,1,1) and sets `font-size: 12.5px`; a bare `.gear-btn` / `.info-btn` rule is
-  (0,1,0) and is silently ignored. The gear's declared `font-size: 15px` never
-  applied for that reason and it rendered at 12.5px until v1.10.1, which added
-  `.topbar button.gear-btn { font-size: 20px }`. Measure computed styles in the
+  (0,1,0) and is silently ignored. Measure computed styles in the
   browser rather than trusting a declaration.
-  **This has now bitten twice — assume it, don't rediscover it.** The refresh
-  status chip's cancel button was the second case (fixed v1.11.1): `.rf-chip-x`
-  (0,1,0) lost *every* declaration to `.topbar button`, including its own
-  `border: none; background: transparent`, so it rendered as a bordered 30px
-  `--r-md` square with the canvas background inside a 999px pill. It is now
-  `.topbar .rf-chip-x` (0,2,0), draws an **inline SVG** mark rather than a `×`
-  glyph (whose size and baseline vary by system font), and hovers to
-  `rgba(var(--neg-rgb), 0.16)` instead of a solid red fill. Any new control
+  The refresh chip's cancel button was lost the same way (v1.11.1). Any new control
   placed inside the topbar needs the `.topbar` prefix on its rules.
   A cheap way to iterate on one of these without touching the app: build a
   standalone lab page that inlines the real `:root`/`[data-theme]` variable
@@ -1549,18 +1533,25 @@ Yahoo refused, for the pill's tooltip and one toast.
   `#4ba3e3` and a **dark** `--on-accent` (`#04121f`) because white on that blue
   is only ~2.8:1. `THEME_COLORS` in app.js mirrors these values — change both.
   Use `rgba(var(--accent-rgb), a)`, never a literal blue.
-- **One period selector (2026-10-11, the owner's pick).** Every chart period
-  control is the same pill: a tinted track with the chosen period as a raised
-  pill inside, the shape of the Value / Return % switch (`.pf-contrib-toggle`).
-  One rule in style.css styles `.pf-period-tabs` (Portfolios chart, My
-  Investments), `.m-range-tabs` (detail modal), `.ns-tl-periods` (News
-  timeline) and `.ns-lb-periods` (News window). A new period control joins
-  that rule, never gets its own look. Non-period switches (Optimize lookback,
-  Track record source) keep their own styles.
+- **The top bar and the buttons (G4, the owner's pick from mock-ups, 2027-01-02).**
+  The bar is navy in light and dark (`--mast*`); the open page is a browser tab in
+  the page's own `--bg`, so it must touch the page: nothing goes between the bar and
+  the page, and the notices (`.env-banner`) sit above the bar. The tab's feet are two
+  radial gradients that overlap it by 1px. `.topbar button` colours every button in
+  the bar for navy, menus included, so a menu there sets its own colours. Narrower
+  than 1100px the actions show only their icons (`.act-label`); than 860px the
+  tabs take their own bottom row. Icons are inline SVGs with `.ico`.
+- **Four kinds of button, one rule each** (style.css): the standard button (`--std`,
+  one selector list near the top), a screen's main action (`--pri`), one out of
+  several such as a period or a view (`--sel`, the "One out of several" list) and
+  quiet icon buttons (close, gear: no fill until hover, close turns red). A new
+  button joins a list, never gets its own look. On a tinted sheet or footer `--std`
+  is re-pointed at `--std-sheet`, or the button sinks into it. Green and red are for
+  gains and losses; the real book keeps its red dot, and deleting stays red.
 - **Controls that share a row share a height**, set with `height`, not with
   padding: line heights differ between the fonts of macOS and Linux, so padded
-  buttons drift 1 to 3 px apart. Pills, chart-toolbar buttons and the column
-  views are 28 px, top bar controls and dialog buttons 30, portfolio tabs 32.
+  buttons drift 1 to 3 px apart. Choices, chart-toolbar buttons and the column
+  views are 28 px; top bar controls, portfolio tabs and dialog buttons 30.
 - **A table header takes its column's side** (`renderHeader` adds `c.align`),
   and scale labels sit under their own point (`.an-gauge-labels`, zero-width
   spans), never spread with `space-between` alone.

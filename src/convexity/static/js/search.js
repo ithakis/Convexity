@@ -532,9 +532,6 @@ $("#edit-btn").onclick = () => {
     setTheme(getTheme() === "light" ? "dark" : "light");
   });
 })();
-window.addEventListener("scroll", () => {
-  $("#topbar").classList.toggle("scrolled", window.scrollY > 4);
-});
 let _modalResizeT = 0;
 window.addEventListener("resize", () => {
   if (STATE.fitColumns) render(); else applyTableZoom();  // Fit off: only whether the table still fits (sticky)

@@ -9,6 +9,12 @@ Versions 1.13.1 onward were developed on the `distribution` branch and are
 released together as **v2.0.0** when `distribution` becomes `main` (the app's
 launch); until then they have no tags or GitHub Releases of their own.
 
+## Unreleased
+
+- **A new look for the top bar and the buttons.** The bar is navy, with icons, and the page you are on is a browser-style tab joined to the page below it. In a narrow window the actions shrink to their icons.
+- **Buttons are one family on every screen.** A main action is solid blue, other buttons a soft fill, and the chosen period, view or weighting a light blue. Green and red now mean gains and losses: custom views are no longer green, and close buttons and "+ Add" are no longer red.
+- Notices, such as the one about API keys, sit above the bar.
+
 ## 1.41.0 — 2027-01-02
 
 - **Describe the companies you want, and an AI agent looks for them.** In "Add companies", a request such as "nuclear companies that could power data centers, with positive free cash flow" turns the button into **Ask AI**. The agent searches what 92,000 listed companies say they do, the web and Yahoo's screener, then checks the figures before it shows a company. A line shows its progress and what it is doing; "Finish now" makes it answer with what it has. It usually takes about half a minute.

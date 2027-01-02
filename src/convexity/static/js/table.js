@@ -140,9 +140,8 @@ function setActiveView(name, {persist = true} = {}) {
 /* One flat row of preset chips: the three built-ins, then every saved custom
    preset in creation order. Custom presets used to hide behind a "Custom ▾"
    dropdown, which made them second-class for no reason — setActiveView has
-   always treated the two kinds identically. They render in green so it stays
-   obvious which of the chips are yours; the active one is accent-coloured like
-   any other. Deleting moved to Settings > Column Presets, so the bar itself
+   always treated the two kinds identically. A hairline separates yours from
+   the built-ins. Deleting moved to Settings > Column Presets, so the bar itself
    holds no destructive controls. */
 function renderColumnViewBar() {
   const seg = document.getElementById("cv-builtins");
@@ -154,10 +153,7 @@ function renderColumnViewBar() {
     b.type = "button";
     b.textContent = name;
     b.setAttribute("role", "tab");
-    if (isCustom) {
-      b.classList.add("cv-custom-chip");
-      b.title = `Your saved preset "${name}" — manage it in Settings > Column Presets`;
-    }
+    if (isCustom) b.title = `Your saved preset "${name}" — manage it in Settings > Column Presets`;
     if (name === activeName) b.classList.add("active");
     b.onclick = () => setActiveView(name);
     seg.appendChild(b);

@@ -17,9 +17,17 @@
        outline, a 4px bar or a line, never a fill or text. */
     --origin: #0f8f73; --origin-rgb: 15, 143, 115;
     --mpt-current: #f59e0b;   /* the optimizer's "current" mark */
-    --cta: #2463a2;      /* Analysis and full screen: deep blue, the owner's pick */
-    --on-cta: #ffffff;
     --accent-rgb: 24, 122, 186;
+    /* Buttons and the top bar (G4, owner 2027-01-02). The bar is navy in light
+       and dark; the open page's tab takes the page's own --bg. --sel: the one
+       chosen out of several; --pri: a screen's main action; --std: the rest. */
+    --mast: #002b51; --mast-hover: #0f4170; --mast-text: #c8d6e3; --mast-hi: #ffffff;
+    --mast-line: #3f6489; --mast-pos: #4cc961; --mast-warn: #f0b429; --mast-neg: #ffb3ad;
+    --tab-text: #002b51; --tab-icon: #187aba;
+    --sel: #d1e4f1; --on-sel: #002b51;
+    --pri: #187aba; --pri-hover: #0f5f96; --on-pri: #ffffff;
+    --std: #ecf2f7; --std-hover: #dde7f0;
+    --std-sheet: #dfe8f0; --std-sheet-hover: #d0dce7;   /* --std where the surface is already tinted */
     --accent-soft: #e3f0f9;
     /* Selected text. Without these the desktop shell's own palette showed
        light-mode selections as near-black text on dark gray (owner, 2026-10-09). */
@@ -91,9 +99,14 @@
     --th-ink: #c3cad6;
     --accent: #4ba3e3;
     --origin: #2fc4a2; --origin-rgb: 47, 196, 162;
-    --cta: #2463a2;
-    --on-cta: #ffffff;
     --sel-bg: #1e4a7a;
+    --mast: #002b51; --mast-hover: #0f4170; --mast-text: #c8d6e3; --mast-hi: #ffffff;
+    --mast-line: #3f6489; --mast-pos: #4cc961; --mast-warn: #f0b429; --mast-neg: #ffb3ad;
+    --tab-text: #ffffff; --tab-icon: #6bb3e0;
+    --sel: #123450; --on-sel: #c3def0;
+    --pri: #187aba; --pri-hover: #126a9f; --on-pri: #ffffff;
+    --std: #172231; --std-hover: #203043;
+    --std-sheet: #1b293a; --std-sheet-hover: #26374b;
     --sel-fg: #ffffff;
     --accent-rgb: 75, 163, 227;
     --accent-soft: #13304a;
@@ -155,8 +168,13 @@
     --origin: #22d6b8; --origin-rgb: 34, 214, 184;
     /* The accent (the selected ring) is orange here: "current" can't be orange too. */
     --mpt-current: #4dc7f9;
-    --cta: #fb8b1e;
-    --on-cta: var(--on-accent);
+    --mast: #262626; --mast-hover: #3a3a3a; --mast-text: #f49f31; --mast-hi: #ffffff;
+    --mast-line: #5a5a5a; --mast-pos: #33d17a; --mast-warn: #f5b301; --mast-neg: #ff8f8a;
+    --tab-text: #ffffff; --tab-icon: #fb8b1e;
+    --sel: #38230a; --on-sel: #ffb35c;
+    --pri: #fb8b1e; --pri-hover: #ffa043; --on-pri: #050505;
+    --std: #1f1f1f; --std-hover: #2e2e2e;
+    --std-sheet: #2a2a2a; --std-sheet-hover: #383838;
     --sel-bg: #14273f;          /* the terminal's selection-bar blue */
     --sel-fg: #ffffff;
     --accent-rgb: 251, 139, 30;
@@ -214,43 +232,54 @@
        wheel listener in app.js. */
     overscroll-behavior: none;
   }
+  /* On a tinted sheet or footer a standard button would sink into it. */
+  .pf-analytics-body, .an-card, .inv-sheet, .confirm-foot, .pf-weights-foot, .rb-foot, .wc-opt { --std: var(--std-sheet); --std-hover: var(--std-sheet-hover); }
+  /* The standard button: one paint for all of them, each adds only its size.
+     A main action is the same shape in --pri; a choice out of several is the
+     "one out of several" rule below. */
+  .pf-wc-btn, .ct-btn, .bench-trigger, .an-mode-btn, .pf-mpt-chip, .inv-htool, .inv-add, button.inv-analysis-btn,
+  .cv-modal-foot button, .confirm-foot button, .pf-inline-prompt button, .pf-mpt-actions button, .inv-rev-foot > button:not(.primary),
+  .inv-form-btns button, .ef-btn, .pf-weights-foot button, .rb-foot button {
+    border: 0; border-radius: 6px; background: var(--std); color: var(--text);
+    display: inline-flex; align-items: center; gap: 7px;
+    font: inherit; font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; transition: background .12s;
+  }
+  .pf-wc-btn:hover, .ct-btn:hover, .ct-btn[aria-expanded="true"], .bench-trigger:hover, .bench-dd.open .bench-trigger, .an-mode-btn:hover, .pf-mpt-chip:hover, .inv-htool:hover:not(:disabled), .inv-add:hover, button.inv-analysis-btn:hover, .confirm-foot button:hover { background: var(--std-hover); }
   /* Browsers give form controls their own typeface; every screen shares one. */
   button, input, select, textarea { font-family: inherit; }
 
-  /* Top control bar */
+  /* Top bar: navy, with the open page as a browser tab joined to the page
+     below it (G4, owner 2027-01-02). Everything sits on the bar's bottom edge;
+     --bar-h is the tab's height and the other controls are centred in it. */
   .topbar {
+    --bar-h: 42px; --foot: 12px;
     position: sticky; top: 0; z-index: 30;
-    background: var(--bg);
-    padding: 10px 16px;
-    display: flex; gap: 8px; align-items: center;
-    border-bottom: 1px solid transparent;
+    background: var(--mast); color: var(--mast-text);
+    padding: 8px 16px 0;
+    display: flex; align-items: flex-end;
   }
-  .topbar.scrolled { border-bottom-color: var(--border); }
-  .topbar button, .topbar select {
-    height: 30px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--border);
-    /* Fixed line height: an icon glyph from a fallback font (the export arrow)
-       would otherwise make its own button's line taller and sit lower. */
-    background: var(--bg-canvas); cursor: pointer; font-size: 12.5px; line-height: 18px; color: var(--text);
-    transition: background 0.12s, border-color 0.12s;
+  .topbar > * { margin-bottom: calc((var(--bar-h) - 30px) / 2); }
+  .topbar button {
+    height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: none; color: var(--mast-text);
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 500; line-height: 18px; white-space: nowrap; flex: none; cursor: pointer;
+    transition: background 0.12s, color 0.12s;
   }
-  .topbar button:hover { background: var(--bg-subtle); border-color: var(--accent); }
-  .topbar button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .topbar button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  .topbar button:hover { background: var(--mast-hover); color: var(--mast-hi); }
+  .topbar button:focus-visible { outline: 2px solid var(--mast-hi); outline-offset: -2px; }
   .topbar button:disabled { opacity: 0.55; cursor: progress; }
+  .ico { display: block; flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .top-rule { flex: none; width: 1px; height: 20px; margin: 0 12px calc((var(--bar-h) - 20px) / 2) 13px; background: var(--mast-line); }
   .topbar .spacer { flex: 1; }
-  .topbar .status { color: var(--muted); font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .topbar .status .status-name { color: var(--accent); font-weight: 700; font-size: 15px; letter-spacing: 0.1px; }
+  .topbar .status { height: 30px; line-height: 30px; margin: 0 10px calc((var(--bar-h) - 30px) / 2) 12px; color: var(--mast-text); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .status .status-name { color: var(--mast-hi); font-weight: 600; font-size: 14px; }
   /* The freshness stamp (app.js statusHtml): green dot built today, amber
-     older. Plain text after a "·", no fill (owner, 2026-10-28): a filled
+     older. Plain text, no fill (owner, 2026-10-28): a filled
      pill read as one more button beside the currency and theme controls. */
-  .topbar .status .status-when {
-    display: inline-flex; align-items: center; gap: 6px; vertical-align: 1px;
-    color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums;
-  }
-  .topbar .status .status-when::before { content: "·"; margin: 0 4px 0 8px; color: var(--muted); opacity: 0.7; }
-  .topbar .status .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--pos); }
-  .topbar .status .status-when.old .status-dot { background: var(--warn); }
-  .topbar .status .status-stale { color: var(--warn, #d97706); font-weight: 600; margin-left: 6px; }
+  .topbar .status .status-when { display: inline-flex; align-items: center; gap: 6px; margin-left: 9px; font-variant-numeric: tabular-nums; }
+  .topbar .status .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mast-pos); }
+  .topbar .status .status-when.old .status-dot { background: var(--mast-warn); }
+  .topbar .status .status-stale { color: var(--mast-warn); font-weight: 600; margin-left: 6px; }
   /* Shared tooltip used by every [data-tip] in the app. One <div> at body
      level; a small JS positioner picks above/below and clamps horizontally
      so the tip never clips off the viewport. The pseudo-element pattern
@@ -287,26 +316,46 @@
   .app-tip[data-side="above"] .app-tip-arrow {
     bottom: -6px; border-left: none; border-top: none;
   }
-  /* Tab buttons (Portfolio, News) — neutral like every other topbar button
-     until their panel is open, then accent-filled to signal the active tab. */
-  .topbar button.tab-btn { padding: 0 14px; }
-  /* Buttons keep their label on one line and never shrink; the status text
-     is what gives way in a narrow window (the fifth topbar button, My
-     Investments, made the labels wrap at ~800px). */
-  .topbar button { white-space: nowrap; flex: none; }
-  @media (max-width: 860px) { .topbar { flex-wrap: wrap; row-gap: 6px; } }
-  .topbar button.tab-btn.active {
-    background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600;
-    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.30);
+  /* Page tabs. The open one is the page's own colour and ends in two curved
+     feet: a radial gradient each, overlapping the tab by 1px so no seam shows. */
+  .topbar button.tab-btn {
+    position: relative; isolation: isolate; height: var(--bar-h); margin: 0; padding: 0 21px 0 18px;
+    gap: 8px; border-radius: var(--foot) var(--foot) 0 0; justify-content: center;
   }
-  .topbar button.tab-btn.active:hover { filter: brightness(1.08); }
-  /* Action flash (Refresh, Export) — a brief accent pulse confirming the
-     underlying process kicked off. Only the start frame is declared: the end
-     interpolates to the button's live computed style, so a flash that ends
-     while hovered fades into the hover state instead of snapping through the
-     resting colors. */
+  .topbar button.tab-btn.active { background: var(--bg); color: var(--tab-text); z-index: 2; }
+  .topbar button.tab-btn.active .ico { color: var(--tab-icon); }
+  .topbar button.tab-btn.active:focus-visible { outline-color: var(--tab-icon); }
+  .topbar .tab-btn.active::before, .topbar .tab-btn.active::after {
+    content: ""; position: absolute; bottom: 0; width: calc(var(--foot) + 1px); height: var(--foot); pointer-events: none;
+  }
+  .topbar .tab-btn.active::before { left: calc(var(--foot) * -1); background: radial-gradient(circle at 0 0, transparent calc(var(--foot) - .35px), var(--bg) calc(var(--foot) + .35px)); }
+  .topbar .tab-btn.active::after { right: calc(var(--foot) * -1); background: radial-gradient(circle at 100% 0, transparent calc(var(--foot) - .35px), var(--bg) calc(var(--foot) + .35px)); }
+  /* A hairline between two closed tabs; the open tab needs none. */
+  .topbar .tab-btn:not(.active) + .tab-btn:not(.active)::before {
+    content: ""; position: absolute; left: 0; top: 50%; height: 16px; margin-top: -8px; width: 1px; background: var(--mast-line);
+  }
+  /* Narrow window, measured with a refresh running and the portfolio menu
+     showing: the chip keeps only its percentage, then the actions keep only
+     their icons (hover names them), then the tabs take their own line at the
+     bottom, or the open one would float above a second row. */
+  @media (max-width: 1240px) { .topbar #rf-chip-text { display: none; } }
+  @media (max-width: 1100px) {
+    /* Out of sight, still read out by a screen reader. */
+    .topbar .act-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .topbar button.tab-btn { padding: 0 15px 0 13px; }
+  }
+  @media (max-width: 860px) {
+    .topbar { flex-wrap: wrap; }
+    .topbar::before { content: ""; order: 1; flex-basis: 100%; }
+    .topbar button.tab-btn { order: 2; }
+    .topbar .top-rule, .topbar .spacer { display: none; }
+    .topbar .status { flex: 1 1 40px; text-align: right; }
+  }
+  /* Action flash (Refresh, Export): a brief pulse confirming the click. Only
+     the start frame is declared: the end is the button's live style, so a
+     flash that ends while hovered fades into the hover state. */
   @keyframes topbar-btn-flash {
-    from { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    from { background: var(--pri); color: var(--on-pri); }
   }
   .topbar button.flash { animation: topbar-btn-flash 0.5s ease-out; }
 
@@ -316,26 +365,19 @@
      the discoverability cue for the long-press "all portfolios" gesture: it
      only appears once you start pressing, and releasing early aborts. */
   .refresh-btn { position: relative; overflow: hidden; }
-  .refresh-btn .rf-label { position: relative; z-index: 2; }
+  .refresh-btn .rf-label { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 7px; }
   .rf-bar {
     position: absolute; left: 0; top: 0; bottom: 0; width: 0;
-    background: var(--accent-soft);
+    background: var(--pri);
     transition: width 0.25s ease-out; z-index: 1; pointer-events: none;
   }
-  /* The leading edge only exists while a refresh runs: a 0-width box still
-     paints its 1px border, which showed as a permanent blue bar when idle. */
-  .refresh-btn.running .rf-bar { border-right: 1px solid var(--accent); }
-  .refresh-btn.running { border-color: var(--accent); }
+  .topbar .refresh-btn.running { background: var(--mast-hover); color: var(--mast-hi); }
   /* The open portfolio's constituents changed since its rows were built
      (app.js syncRefreshNeeded). `.topbar` prefix: see the .rf-chip-x note. */
-  .topbar .refresh-btn.needs-refresh {
-    color: var(--neg); border-color: var(--neg); background: rgba(var(--neg-rgb), 0.08);
-  }
+  .topbar .refresh-btn.needs-refresh { color: var(--mast-neg); background: rgba(248, 81, 73, 0.26); }
   /* On My Investments the button refreshes the book, so the research tab's
      "needs refresh" cue doesn't apply there. */
-  body[data-page="investments"] .topbar .refresh-btn.needs-refresh:not(:hover):not(.running) {
-    color: var(--text); border-color: var(--border); background: var(--bg-canvas);
-  }
+  body[data-page="investments"] .topbar .refresh-btn.needs-refresh:not(:hover):not(.running) { color: var(--mast-text); background: none; }
   /* Sweeps a conic wedge around the button over the hold threshold. Driven by
      one animation rather than JS so it can't drift from REFRESH_LONG_MS. */
   .rf-hold {
@@ -351,59 +393,32 @@
     from { background: conic-gradient(rgba(0,0,0,0) 0deg, transparent 0deg); }
     to   { background: conic-gradient(var(--accent) 360deg, transparent 360deg); }
   }
-  .rf-chip {
-    display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
-    font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
-    border: 1px solid var(--border); border-radius: 999px; padding: 2px 3px 2px 10px;
-    /* A one-line status pill. Wrapped, the 999px radius turns it into a circle
-       and the cancel button slides under the text. */
-    white-space: nowrap;
-  }
-  .rf-chip:hover { border-color: var(--accent); color: var(--text); }
-  .rf-chip[hidden] { display: none; }
+  .topbar .rf-chip { display: inline-flex; align-items: center; gap: 5px; height: 24px; margin: 0 8px calc((var(--bar-h) - 24px) / 2) 4px; cursor: pointer; font-size: 11.5px; color: var(--mast-text); font-variant-numeric: tabular-nums; background: var(--mast-hover); border-radius: 6px; padding: 0 3px 0 9px; white-space: nowrap; }
+  .topbar .rf-chip:hover { color: var(--mast-hi); }
+  .topbar .rf-chip[hidden] { display: none; }
   /* NOTE the `.topbar` prefix, and do not drop it. `.rf-chip-x` alone is (0,1,0)
-     and loses to `.topbar button` (0,1,1) above, which forces height:30px,
-     padding:0 12px, a border, a background and --r-md corners — so the cancel
-     control rendered as a bordered square inside the pill and none of the rules
-     here applied. Same cascade trap as .gear-btn; measure the COMPUTED style
-     rather than trusting the declaration. */
-  .topbar .rf-chip-x {
-    height: 18px; width: 18px; min-width: 0; padding: 0;
-    display: inline-flex; align-items: center; justify-content: center;
-    border: 0; background: transparent; border-radius: 50%;
-    color: var(--muted); cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-  }
+     and loses to `.topbar button` (0,1,1) above, so none of the
+     rules here would apply; measure the COMPUTED style rather than trusting
+     the declaration. */
+  .topbar .rf-chip-x { height: 18px; width: 18px; padding: 0; justify-content: center; border-radius: 4px; }
   .topbar .rf-chip-x svg { width: 9px; height: 9px; display: block; }
   .topbar .rf-chip-x svg path {
     stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; fill: none;
   }
-  /* Soft tint, not a solid red fill — cancelling a refresh is routine, and the
-     old filled square read like an alarm. --neg-rgb keeps it right per theme. */
-  .topbar .rf-chip-x:hover { background: rgba(var(--neg-rgb), 0.16); color: var(--neg); }
+  .topbar .rf-chip-x:hover { background: rgba(255, 255, 255, 0.16); }
   /* Honest-coverage notice on the News window pills — see nsRescoreWindow. */
   .ns-cov-hint { font-size: 10.5px; color: var(--neg); cursor: default; }
   .ns-cov-hint[hidden] { display: none; }
   /* Danger style for delete buttons */
-  .topbar button.danger, button.danger {
+  button.danger {
     color: var(--neg); border-color: rgba(var(--neg-rgb), 0.4);
   }
   button.danger:hover { background: rgba(var(--neg-rgb), 0.12); border-color: var(--neg); }
   button.danger:disabled { opacity: 0.4; cursor: not-allowed; }
 
   /* FX (denomination) selector */
-  .fx-menu { position: relative; display: inline-block; }
-  .fx-btn {
-    height: 30px; padding: 0 10px; border-radius: var(--r-md);
-    border: 1px solid var(--border); background: var(--bg-canvas);
-    cursor: pointer; font-size: 12.5px; color: var(--text);
-    display: inline-flex; align-items: center; gap: 6px;
-    transition: background 0.12s, border-color 0.12s;
-    font-variant-numeric: tabular-nums;
-  }
-  .fx-btn:hover { background: var(--bg-subtle); border-color: var(--accent); }
-  .fx-btn.open { border-color: var(--accent); background: var(--bg-subtle); }
-  .fx-btn-label { font-weight: 600; letter-spacing: 0.02em; }
+  .fx-menu { position: relative; display: inline-flex; }
+  .fx-btn-label { font-weight: 500; font-variant-numeric: tabular-nums; }
   .fx-dropdown { position: absolute; right: 0; top: calc(100% + 8px); width: max-content; display: none; z-index: 80; }
   .fx-dropdown.show { display: block; }
   .fx-opt { display: flex; align-items: center; justify-content: space-between; gap: 18px; cursor: pointer; white-space: nowrap; }
@@ -422,55 +437,6 @@
   .fx-hover-foot { font-size: 11px; color: var(--muted); margin-top: 4px; }
   .fx-hover-foot .pos { color: var(--pos); font-weight: 600; }
   .fx-hover-foot .neg { color: var(--neg); font-weight: 600; }
-
-  /* Theme toggle pill */
-  .theme-switch {
-    display: inline-flex; align-items: center; gap: 6px;
-    cursor: pointer; user-select: none; border: none; background: none; padding: 0;
-  }
-  .ts-icon {
-    font-size: 12px; line-height: 1; color: var(--muted);
-    font-style: normal;
-    /* Force text rendering, not emoji color */
-    font-family: -apple-system, "Segoe UI Symbol", sans-serif;
-  }
-  .ts-track {
-    width: 30px; height: 17px; background: var(--border);
-    border-radius: 99px; position: relative;
-    transition: background 0.2s;
-    flex-shrink: 0;
-  }
-  .ts-track.on { background: var(--accent); }
-  .ts-thumb {
-    position: absolute; top: 2.5px; left: 2.5px;
-    width: 12px; height: 12px; border-radius: 50%;
-    background: var(--bg-canvas); transition: transform 0.2s;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.18);
-  }
-  .ts-track.on .ts-thumb { transform: translateX(13px); }
-  /* Bloomberg mode (long-press): amber glow on the switch + lit sun icon so the
-     hidden theme is visually acknowledged when active. */
-  .theme-switch.bbg .ts-track { background: var(--accent); box-shadow: 0 0 6px rgba(251, 139, 30, 0.7); }
-  .theme-switch.bbg #ts-sun { color: var(--accent); text-shadow: 0 0 6px rgba(251, 139, 30, 0.6); }
-
-  /* Settings gear — same 30px round-ish footprint as the info button so the
-     two sit as a pair at the right end of the topbar. The glyph alone is sized
-     up: U+2699 renders small for its em box, so it read as a speck next to the
-     info circle. Only font-size grows — every topbar control is locked to
-     height:30px, and line-height:1 leaves the bigger glyph room inside the box.
-
-     The selector MUST out-specify `.topbar button` (0,1,1), which sets
-     font-size:12.5px. A bare `.gear-btn` (0,1,0) loses that cascade, so the
-     font-size declared here was silently ignored and the gear rendered at
-     12.5px — measured in-browser, not assumed. Same trap applies to any future
-     single-class override on a topbar control. */
-  .gear-btn {
-    width: 30px; height: 30px; padding: 0; display: inline-flex;
-    align-items: center; justify-content: center;
-    color: var(--muted); line-height: 1;
-  }
-  .topbar button.gear-btn { font-size: 20px; }
-  .gear-btn:hover { color: var(--accent); border-color: var(--accent); }
 
   /* Info modal */
   .info-bg {
@@ -539,12 +505,10 @@
     color: var(--muted); font-family: -apple-system, "Segoe UI", sans-serif;
   }
 
+  /* The loader takes the bar's colours inside the bar. */
+  .topbar .lc { border: 0; background: none; line-height: 18px; --muted: var(--mast-text); --text: var(--mast-hi); --border: var(--mast-line); --accent: var(--mast-hi); }
   /* Progress bar */
-  .progress-wrap {
-    height: 3px; background: transparent; overflow: hidden;
-    border: none; position: sticky; top: 50px; z-index: 25;
-    transition: opacity 0.2s; opacity: 0;
-  }
+  .progress-wrap { height: 3px; overflow: hidden; position: sticky; top: var(--topbar-h, 50px); margin-bottom: -3px; z-index: 25; transition: opacity 0.2s; opacity: 0; pointer-events: none; }
   .progress-wrap.show { opacity: 1; }
   .progress-bar {
     height: 100%; background: var(--accent);
@@ -656,16 +620,9 @@
     padding: 12px 16px; border-top: 1px solid var(--border);
     background: var(--bg-subtle);
   }
-  .confirm-foot button {
-    height: 32px; padding: 0 14px; border-radius: var(--r-md);
-    border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text);
-    font-size: 12.5px; font-weight: 500; cursor: pointer;
-  }
-  .confirm-foot button:hover { background: var(--bg-subtle); }
-  .confirm-foot button.danger {
-    background: var(--neg); color: var(--on-accent); border-color: var(--neg);
-  }
-  .confirm-foot button.danger:hover { filter: brightness(1.08); }
+  .confirm-foot button { height: 32px; padding: 0 14px; justify-content: center; }
+  .confirm-foot button.danger { background: var(--neg); color: var(--on-accent); font-weight: 600; }
+  .confirm-foot button.danger:hover { background: var(--neg); filter: brightness(1.08); }
 
   /* Export-success popup — a compact centered card (reuses .confirm-bg for the
      backdrop) with a check badge, the filename as a re-download link, and a
@@ -693,41 +650,21 @@
   .export-file:hover { border-bottom-style: solid; }
   .export-foot { margin-top: 18px; display: flex; justify-content: center; }
   .export-foot button.primary {
-    height: 34px; padding: 0 26px; border-radius: var(--r-md);
-    background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent);
+    height: 34px; padding: 0 26px; border-radius: 6px;
+    background: var(--pri); color: var(--on-pri); border: 0;
     font-size: 13px; font-weight: 600; cursor: pointer;
   }
   .export-foot button.primary:hover { filter: brightness(1.08); }
 
-  /* Portfolio tab strip — fully rounded pill tabs */
-  .pf-tabs {
-    display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
-    padding: 0 0 10px;
-  }
-  .pf-tab {
-    display: inline-flex; align-items: center; gap: 8px;
-    background: var(--bg-canvas); border: 1px solid var(--border);
-    color: var(--text);
-    padding: 0 12px; font-size: 13px; font-weight: 500;
-    border-radius: 999px;
-    cursor: pointer;
-    max-width: 240px; height: 32px;
-    position: relative;
-    transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
-  }
-  .pf-tab:hover { background: var(--bg-subtle); border-color: var(--accent); }
-  .pf-tab.active {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-    color: var(--accent);
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgba(var(--accent-rgb), 0.18);
-  }
-  [data-theme="dark"] .pf-tab.active { color: #fff; background: rgba(var(--accent-rgb), 0.22); }
+  /* Portfolio tab strip — the open one is filled like any other choice */
+  .pf-tabs { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 0 0 10px; }
+  .pf-tab { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 11px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; max-width: 240px; position: relative; transition: background 0.12s, color 0.12s; }
+  .pf-tab:hover { background: var(--std); color: var(--text); }
+  .pf-tab.active { background: var(--sel); color: var(--on-sel); font-weight: 600; }
   .pf-tab .pf-tab-label {
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px;
   }
-  .pf-tab.renaming { cursor: text; border-color: var(--accent); }
+  .pf-tab.renaming { cursor: text; box-shadow: inset 0 0 0 1.5px var(--accent); }
   .pf-tab.renaming .pf-tab-label { outline: none; text-overflow: clip; max-width: 320px; caret-color: var(--accent); }
   .pf-tab.renaming .pf-tab-close { visibility: hidden; }
   .pf-tab.shake { animation: pf-shake .35s; }
@@ -738,24 +675,11 @@
     display: inline-block; width: 6px; height: 6px; border-radius: 50%;
     background: var(--warn); flex-shrink: 0;
   }
-  .pf-tab .pf-tab-close {
-    width: 18px; height: 18px; border-radius: 50%;
-    color: var(--muted); font-size: 12px; line-height: 1;
-    display: inline-flex; align-items: center; justify-content: center;
-    cursor: pointer; flex-shrink: 0;
-    transition: background 0.12s, color 0.12s;
-  }
+  .pf-tab .pf-tab-close { width: 18px; height: 18px; margin-right: -5px; border-radius: 4px; opacity: .8; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; transition: background 0.12s, color 0.12s; }
+  .pf-tab .pf-tab-close .ico { width: 13px; height: 13px; }
   .pf-tab .pf-tab-close:hover { background: rgba(var(--neg-rgb), 0.16); color: var(--neg); }
-  .pf-tab-newadhoc {
-    background: transparent !important; border-style: dashed !important;
-  }
-  .pf-tab-add {
-    background: transparent; border: 1px dashed var(--border); color: var(--muted);
-    padding: 0 12px; font-size: 13px; line-height: 20px; border-radius: 999px;
-    cursor: pointer; height: 32px;
-    transition: color 0.12s, border-color 0.12s;
-  }
-  .pf-tab-add:hover { color: var(--accent); border-color: var(--accent); }
+  .pf-tab-add { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.12s, color 0.12s; }
+  .pf-tab-add:hover { background: var(--std); color: var(--text); }
 
   /* Constituents: one pill per entry (app.js renderConstituents). "Field +
      tags" (owner, 2026-10-18): a borderless fill one step off the canvas,
@@ -805,8 +729,8 @@
      The box is a filled field at rest; the accent ring is for focus only. */
   .co-search { margin: 0 0 14px; }
   .co-bar {
-    display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 6px 0 18px;
-    background: var(--field-bg); border: 1px solid transparent; border-radius: 999px;
+    display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 6px 0 15px;
+    background: var(--field-bg); border: 1px solid transparent; border-radius: 8px;
     transition: border-color .15s, box-shadow .15s, background .15s;
   }
   .co-bar:hover { border-color: var(--border); }
@@ -816,14 +740,12 @@
   #co-q::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
   #co-q { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
   #co-q::placeholder { color: var(--muted); opacity: 0.85; }
-  .co-go, .co-add {
-    height: 34px; padding: 0 18px; border-radius: 999px; font-size: 13px; font-weight: 600;
-    border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer;
-  }
+  .co-go, .co-add { height: 32px; padding: 0 16px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; background: var(--pri); color: var(--on-pri); cursor: pointer; }
   .co-go:disabled, .co-add:disabled { opacity: 0.5; cursor: default; }
   /* The button says when Enter will ask the AI agent (purple = the AI, as everywhere). */
-  .co-go { min-width: 86px; white-space: nowrap; transition: background .18s, border-color .18s; }
-  .co-go.ask { background: var(--ai); border-color: var(--ai); color: var(--on-ai); }
+  .co-go { min-width: 86px; white-space: nowrap; transition: background .18s; }
+  .co-go:hover:not(:disabled), .co-add:hover:not(:disabled) { background: var(--pri-hover); }
+  .co-go.ask, .co-go.ask:hover:not(:disabled) { background: var(--ai); color: var(--on-ai); }
   .co-run { padding: 10px 18px 12px; }
   .co-run[hidden] { display: none; }
   .co-line { height: 2px; border-radius: 2px; background: var(--border); overflow: hidden; }
@@ -943,27 +865,20 @@
     background: var(--bg-canvas);
     border-bottom: 1px solid var(--border);
   }
-  /* THE period selector, one look everywhere (owner's pick, 2026-10-11):
-     a tinted track pill with the chosen period as a raised pill inside it,
-     the same shape as the Value / Return % toggle (.pf-contrib-toggle).
-     Portfolio chart, My Investments, the detail modal, the News window and timeline. */
-  .pf-period-tabs, .m-range-tabs, .ns-tl-periods, .ns-lb-periods {
-    display: inline-flex; align-items: center; gap: 2px; padding: 3px; flex: none;
-    background: rgba(var(--accent-rgb), 0.10); border: none; border-radius: 999px;
-  }
-  .pf-period-tabs button, .m-range-tabs button, .ns-tl-periods button, .ns-lb-periods button {
-    background: transparent; border: none; border-radius: 999px; color: var(--muted);
-    height: 22px; font-size: 11.5px; font-weight: 500; padding: 0 12px; cursor: pointer;
-    font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0;
-    transition: background .15s, color .15s, box-shadow .15s;
-  }
-  .pf-period-tabs button:hover:not(.active), .m-range-tabs button:hover:not(.active),
-  .ns-tl-periods button:hover:not(.active), .ns-lb-periods button:hover:not(.active) { color: var(--text); }
-  .pf-period-tabs button.active, .m-range-tabs button.active, .ns-tl-periods button.active,
-  .ns-lb-periods button.active {
-    background: var(--bg-canvas); color: var(--text); font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
-  }
+  /* One out of several: a period, a view, a weighting. Plain labels, the chosen
+     one on a soft blue fill (G4, owner 2027-01-02). A new choice joins this
+     rule, never gets its own look. */
+  .pf-period-tabs, .m-range-tabs, .ns-tl-periods, .ns-lb-periods { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+  .pf-period-tabs button, .m-range-tabs button, .ns-tl-periods button, .ns-lb-periods button, .pf-contrib-toggle button, .cv-seg button, .m-fc-seg button,
+  .pf-mode-pill { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500; text-transform: none; letter-spacing: 0; cursor: pointer; transition: background .12s, color .12s; font-variant-numeric: tabular-nums; }
+  /* Labels, not their hover boxes, line up with the row above. */
+  .pf-analytics-head .pf-period-tabs { margin-left: -10px; }
+  .pf-analytics-head .pf-overlay-pill:last-child { margin-right: -8px; }
+  .ns-head .ns-lb-periods { margin-right: -10px; }
+  .pf-period-tabs button:hover:not(.active), .m-range-tabs button:hover:not(.active), .ns-tl-periods button:hover:not(.active), .ns-lb-periods button:hover:not(.active), .pf-contrib-toggle button:hover:not(.active), .cv-seg button:hover:not(.active),
+  .m-fc-seg button:hover:not(.on), .pf-mode-pill:hover:not(.active) { background: var(--std); color: var(--text); }
+  .pf-period-tabs button.active, .m-range-tabs button.active, .ns-tl-periods button.active, .ns-lb-periods button.active, .pf-contrib-toggle button.active, .cv-seg button.active,
+  .m-fc-seg button.on, .pf-mode-pill.active { background: var(--sel); color: var(--on-sel); font-weight: 600; }
   /* Preset pill bar. Since Phase 4 it sits in the weights row (.pf-wrow, which
      overrides the size and the scrolling: "+N more" must not be clipped); the
      Weight Center button there replaced the trailing + / ✎ controls. */
@@ -973,17 +888,7 @@
     scrollbar-width: none;
   }
   .pf-mode-bar::-webkit-scrollbar { display: none; }
-  .pf-mode-pill {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 4px 10px; border-radius: 999px; cursor: pointer; user-select: none;
-    background: var(--bg-canvas); border: 1px solid var(--border);
-    color: var(--muted); font-size: 11.5px; font-weight: 600;
-    white-space: nowrap; transition: all 0.12s ease;
-  }
-  .pf-mode-pill:hover { color: var(--text); border-color: var(--accent); }
-  .pf-mode-pill.active {
-    background: var(--accent); color: var(--on-accent); border-color: var(--accent);
-  }
+  .pf-mode-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; font-family: inherit; white-space: nowrap; user-select: none; }
   .pf-mode-pill.preset { font-style: normal; }
   .pf-mode-pill.icon {
     padding: 4px 8px; font-size: 14px; line-height: 1; color: var(--muted);
@@ -996,22 +901,13 @@
     display: inline-flex; gap: 6px; margin-left: auto; flex-wrap: wrap;
     font-size: 11.5px;
   }
-  .pf-overlay-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 4px 9px; border-radius: 999px; cursor: pointer;
-    background: var(--bg-canvas); border: 1px solid var(--border);
-    color: var(--muted); user-select: none; transition: all 0.12s ease;
-    position: relative;
-  }
-  .pf-overlay-pill:hover { color: var(--text); border-color: var(--accent); }
+  .pf-overlay-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500; user-select: none; transition: background 0.12s, color 0.12s; position: relative; }
+  .pf-overlay-pill:hover { background: var(--std); color: var(--text); }
   .pf-overlay-pill .swatch {
     width: 9px; height: 9px; border-radius: var(--r-xs); display: inline-block;
     background: var(--muted); transition: background 0.12s;
   }
-  .pf-overlay-pill[data-on="1"] {
-    color: var(--text); background: var(--accent-soft);
-    border-color: var(--accent); font-weight: 600;
-  }
+  .pf-overlay-pill[data-on="1"] { color: var(--text); }
   .pf-overlay-pill[data-on="1"] .swatch.spy { background: #8b5cf6; }
   .pf-overlay-pill[data-on="1"] .swatch.ndx { background: #06b6d4; }
   .pf-overlay-pill[data-on="1"] .swatch.sec { background: #f59e0b; }
@@ -1223,15 +1119,7 @@
 
   /* Risk & Return: benchmark picker and the extra-overlay returns below it. */
   .bench-dd { position: relative; display: inline-block; text-transform: none; letter-spacing: 0; font-weight: 500; vertical-align: baseline; }
-  .bench-trigger {
-    font: inherit; font-size: 12px; color: var(--accent); cursor: pointer;
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 2px 8px 2px 9px; border-radius: 999px;
-    background: rgba(var(--accent-rgb), 0.08);
-    border: 1px solid rgba(var(--accent-rgb), 0.28);
-    transition: background .12s, border-color .12s;
-  }
-  .bench-trigger:hover, .bench-dd.open .bench-trigger { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.55); }
+  .bench-trigger { height: 26px; padding: 0 9px; }
   .bench-trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .bench-caret { width: 10px; height: 10px; transition: transform .15s; }
   .bench-dd.open .bench-caret { transform: rotate(180deg); }
@@ -1256,6 +1144,8 @@
     box-sizing: border-box; height: auto; padding: 9px 14px; margin: 0; border: 0; border-radius: 12px;
     background: transparent; color: var(--text); font-size: 13.5px; font-weight: 450;
   }
+  .topbar .bench-opt { display: grid; }
+  .topbar .bench-opt:hover { color: var(--text); }
   .bench-opt + .bench-opt, .fx-opt + .fx-opt { margin-top: 3px; }
   .bench-opt:hover, .bench-opt:focus-visible, .topbar .bench-opt:hover, .topbar .bench-opt:focus-visible, .fx-opt:hover {
     background: color-mix(in srgb, var(--text) 7%, transparent); border: 0; outline: none;
@@ -1317,7 +1207,7 @@
   /* The pill and the currency tag share one 22px height, one radius and one
      text size, so they read as a pair on the same centre line. */
   .rr-ctl .bench-dd { display: inline-flex; }
-  .rr-ctl .bench-trigger { box-sizing: border-box; height: 22px; padding: 0 8px 0 10px; font-size: 11.5px; line-height: 1; }
+  .rr-ctl .bench-trigger { font-size: 12px; }
   .rr-ccy {
     box-sizing: border-box; height: 22px; display: inline-flex; align-items: center; margin-left: 2px; padding: 0 8px;
     font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; font-weight: 600; line-height: 1; letter-spacing: 0.3px;
@@ -1340,14 +1230,8 @@
      and the stock modal: a pill + rounded menu (wireChartTypeDd), since a
      native <select> popup can't be themed. */
   .ct-dd { position: relative; margin-left: auto; text-transform: none; letter-spacing: 0; }
-  .ct-btn {
-    display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px 0 14px;
-    font: inherit; font-size: 12px; font-weight: 600; color: var(--text);
-    background: var(--bg-canvas); border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
-    transition: border-color .12s, background .12s;
-  }
+  .ct-btn { height: 28px; padding: 0 11px; }
   .ct-btn svg { color: var(--muted); transition: transform .15s; }
-  .ct-btn:hover, .ct-btn[aria-expanded="true"] { border-color: var(--accent); }
   .ct-btn[aria-expanded="true"] svg { transform: rotate(180deg); color: var(--accent); }
   .ct-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ct-menu {
@@ -1372,23 +1256,16 @@
   .tr-pop { width: min(548px, calc(100vw - 16px)); padding: 14px 16px 12px; display: grid; gap: 12px; font-size: 12.5px; }
   .tr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tr-k { color: var(--muted); font-weight: 600; width: 84px; flex: none; }
-  /* ONE segmented-pill look for the optimizer's toolbar (.pf-mpt-bg .seg), its
+  /* ONE segmented look for the optimizer's toolbar (.pf-mpt-bg .seg), its
      Constraints sheet (.pf-mpt-cons-body .seg) and the shared rebalancing/cost
      controls (.tr-seg, in the chart's popover and in the sheet), so every tray
      is the same 30px. `.tr-pop .tr-seg button` is listed because
      `.inv-menu button { font: inherit }` (the popover is an .inv-menu) comes
-     later and would otherwise reset the font size. The optimizer's active pill
-     is navy in the light theme (--mpt-navy, below). */
-  .tr-seg, .pf-mpt-bg .seg, .pf-mpt-cons-body .seg {
-    display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 2px;
-    height: 30px; box-sizing: border-box; border-radius: 999px; background: var(--bg-subtle); justify-self: start;
-  }
-  .tr-seg button, .tr-pop .tr-seg button, .pf-mpt-bg .seg button, .pf-mpt-cons-body .seg button {
-    height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent;
-    font: inherit; font-size: 12px; line-height: 1; color: var(--text); cursor: pointer; white-space: nowrap;
-  }
-  .tr-seg button:hover, .pf-mpt-bg .seg button:hover, .pf-mpt-cons-body .seg button:hover { background: var(--hover); }
-  .tr-seg button.on, .pf-mpt-bg .seg button.active, .pf-mpt-cons-body .seg button.active { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+     later and would otherwise reset the font size. */
+  .tr-seg, .pf-mpt-bg .seg, .pf-mpt-cons-body .seg { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 2px; height: 30px; justify-self: start; }
+  .tr-seg button, .tr-pop .tr-seg button, .pf-mpt-bg .seg button, .pf-mpt-cons-body .seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 12.5px; font-weight: 500; line-height: 1; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .tr-seg button:hover, .pf-mpt-bg .seg button:hover, .pf-mpt-cons-body .seg button:hover { background: var(--std); color: var(--text); }
+  .tr-seg button.on, .pf-mpt-bg .seg button.active, .pf-mpt-cons-body .seg button.active { background: var(--sel); color: var(--on-sel); font-weight: 600; }
   .tr-seg button:focus-visible, .pf-mpt-bg .seg button:focus-visible, .pf-mpt-cons-body .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .tr-num { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
   .tr-num input { width: 56px; height: 26px; padding: 0 8px; font: inherit; color: var(--text); background: var(--bg-canvas);
@@ -1462,21 +1339,7 @@
   @media (max-width: 700px) { .pf-cbar { display: none; } }
 
   /* Table | Chart toggle in the Contribution card header. */
-  /* Segmented control: a tinted track with a sliding white pill. */
-  .pf-contrib-toggle {
-    display: inline-flex; margin-left: auto; padding: 3px; gap: 2px;
-    background: rgba(var(--accent-rgb), 0.10); border-radius: 999px;
-  }
-  .pf-contrib-toggle button {
-    background: transparent; border: none; border-radius: 999px; color: var(--muted); cursor: pointer;
-    height: 22px; font-size: 11.5px; font-weight: 500; padding: 0 12px; text-transform: none; letter-spacing: 0;
-    transition: background .12s, color .12s;
-  }
-  .pf-contrib-toggle button.active {
-    background: var(--bg-canvas); color: var(--text); font-weight: 600;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
-  }
-  .pf-contrib-toggle button:hover:not(.active) { color: var(--text); }
+  .pf-contrib-toggle { display: inline-flex; margin-left: auto; gap: 2px; }
 
   /* Contribution waterfall (renderContribChartHtml). */
   .pf-wf { display: flex; flex-direction: column; gap: 2px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
@@ -1514,12 +1377,9 @@
   .pf-weights-sum { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 13px; }
   .pf-weights-sum.bad { color: var(--neg); }
   .pf-weights-sum.good { color: var(--pos); }
-  .pf-weights-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--surface-sunk); }
-  .pf-weights-seg button {
-    height: 26px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent;
-    color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
-  }
-  .pf-weights-seg button:hover { color: var(--text); background: var(--hover); }
+  .pf-weights-seg { display: inline-flex; gap: 2px; }
+  .pf-weights-seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .pf-weights-seg button:hover { background: var(--std); color: var(--text); }
   .pf-weights-body { padding: 4px 16px 14px 22px; overflow-y: auto; flex: 1; }
   .pf-w-row {
     display: grid; grid-template-columns: minmax(96px, 150px) 1fr 70px 28px; gap: 14px;
@@ -1577,14 +1437,11 @@
     background: var(--surface-raised); color: var(--text); font: inherit; font-size: 12.5px;
   }
   .pf-weights-foot input[type="text"]:focus { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
-  .pf-weights-foot button {
-    height: 32px; padding: 0 14px; border-radius: 7px; border: 0;
-    background: var(--hover); cursor: pointer; color: var(--text); font: inherit; font-size: 12.5px; font-weight: 500;
-  }
-  .pf-weights-foot button:hover { filter: brightness(1.12); }
+  .pf-weights-foot button { height: 32px; padding: 0 14px; }
+  .pf-weights-foot button:hover:not(:disabled) { background: var(--std-hover); }
   .pf-weights-foot button:disabled { opacity: 0.45; cursor: default; filter: none; }
-  .pf-weights-foot button.primary { background: var(--accent); color: var(--on-accent); padding: 0 18px; }
-  .pf-weights-foot button.primary:hover { filter: brightness(1.08); }
+  .pf-weights-foot button.primary { background: var(--pri); color: var(--on-pri); padding: 0 18px; }
+  .pf-weights-foot button.primary:hover:not(:disabled) { background: var(--pri-hover); }
   .pf-weights-foot button.danger { background: rgba(var(--neg-rgb), 0.14); color: var(--neg); }
   .pf-weights-modal .pf-name-status {
     padding: 0 22px 10px; margin-top: -2px; background: var(--surface-sunk);
@@ -1614,12 +1471,8 @@
   }
   .pf-inline-prompt input:focus { outline: none; border-color: var(--accent); }
   .pf-inline-prompt .pf-ip-foot { display: flex; justify-content: flex-end; gap: 8px; }
-  .pf-inline-prompt button {
-    height: 28px; padding: 0 12px; border-radius: var(--r-sm);
-    border: 1px solid var(--border); background: var(--bg-subtle); color: var(--text);
-    font-size: 12px; cursor: pointer;
-  }
-  .pf-inline-prompt button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .pf-inline-prompt button { height: 30px; padding: 0 14px; justify-content: center; }
+  .pf-inline-prompt button.primary { background: var(--pri); color: var(--on-pri); font-weight: 600; }
   .pf-inline-prompt .pf-ip-err { color: var(--neg); font-size: 11.5px; min-height: 14px; }
 
   /* MPT overlay (Portfolio Optimization workspace) — sits above everything and
@@ -1636,11 +1489,11 @@
     padding: 8px;
   }
   .pf-mpt-bg.show { display: flex; }
-  /* Morgan Stanley navy for the optimizer's title, Run and active pills, in the
-     light theme only (owner, 2026-10-19); dark and Bloomberg keep their accent.
+  /* Morgan Stanley navy for the optimizer's title, in the light theme only
+     (owner, 2026-10-19); dark and Bloomberg keep their accent.
      Chrome only: data colours stay the classic green/red/blue. */
-  :root { --mpt-navy: #002b51; --mpt-on-navy: #ffffff; }
-  [data-theme="dark"], [data-theme="bloomberg"] { --mpt-navy: var(--accent); --mpt-on-navy: var(--on-accent); }
+  :root { --mpt-navy: #002b51; }
+  [data-theme="dark"], [data-theme="bloomberg"] { --mpt-navy: var(--accent); }
   .pf-mpt-modal {
     /* 100% of the backdrop's *content* box — the backdrop is inset:0 with an 8px
        pad, so this lands at ~99vw × 99vh without the padding pushing it over the
@@ -1675,18 +1528,10 @@
     .pf-mpt-controls { padding: 8px 12px; }
     .pf-mpt-head .pf-mpt-sub { display: none; }
   }
-  /* The pill trays themselves share one rule with .tr-seg (search "ONE
-     segmented-pill look"). Each tray opens with a muted label. */
+  /* The trays share one rule with .tr-seg (search "ONE
+     segmented look"). Each tray opens with a muted label. */
   .pf-mpt-bg .seg .seg-k { padding: 0 6px 0 9px; color: var(--muted); font-size: 11.5px; white-space: nowrap; user-select: none; }
-  .pf-mpt-bg .seg button.active, .pf-mpt-cons-body .seg button.active,
-  .pf-mpt-cons-body .tr-seg button.on { background: var(--mpt-navy); color: var(--mpt-on-navy); }
-  .pf-mpt-chip {
-    display: inline-flex; align-items: center; gap: 8px; height: 30px; box-sizing: border-box;
-    padding: 0 12px; border: 1px solid var(--border); border-radius: 999px;
-    background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
-    white-space: nowrap; transition: border-color .12s;
-  }
-  .pf-mpt-chip:hover { border-color: var(--accent); }
+  .pf-mpt-chip { height: 30px; padding: 0 12px; }
   /* A visible ring: the chip's accent border alone made focus invisible. */
   .pf-mpt-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .pf-mpt-chip .k { color: var(--muted); }
@@ -1894,14 +1739,8 @@
   .pf-mpt-select-menu li:hover { background: var(--bg-subtle); }
   .pf-mpt-select-menu li[aria-selected="true"] { color: var(--accent); font-weight: 600; }
 
-  .pf-mpt-run {
-    display: inline-flex; align-items: center; gap: 7px;
-    height: 30px; padding: 0 18px; border-radius: 999px;
-    background: var(--mpt-navy); color: var(--mpt-on-navy); border: 1px solid var(--mpt-navy);
-    font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; line-height: 1; white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .pf-mpt-run:hover { filter: brightness(1.15); }
+  .pf-mpt-run { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--pri); color: var(--on-pri); font: inherit; font-weight: 600; font-size: 12.5px; cursor: pointer; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pf-mpt-run:hover { background: var(--pri-hover); }
   .pf-mpt-run:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* While running the button reads "Running 42%": dimmed, not greyed out. */
   .pf-mpt-run:disabled { opacity: 0.75; cursor: progress; filter: none; }
@@ -2125,13 +1964,10 @@
     position: sticky; bottom: 0; z-index: 1; margin: 0 -2px; padding: 8px 2px;
     background: var(--bg-canvas);
   }
-  .pf-mpt-actions button {
-    flex: 1; min-width: 110px; height: 32px; padding: 0 12px; border-radius: 999px;
-    background: var(--bg-canvas); border: 1px solid var(--border); cursor: pointer; color: var(--text);
-    font-size: 12px; font-weight: 600;
-  }
-  .pf-mpt-actions button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-  .pf-mpt-actions button:hover:not(:disabled) { filter: brightness(1.05); border-color: var(--accent); }
+  .pf-mpt-actions button { flex: 1; min-width: 110px; height: 32px; padding: 0 12px; justify-content: center; }
+  .pf-mpt-actions button.primary { background: var(--pri); color: var(--on-pri); font-weight: 600; }
+  .pf-mpt-actions button:hover:not(:disabled) { background: var(--std-hover); }
+  .pf-mpt-actions button.primary:hover:not(:disabled) { background: var(--pri-hover); }
   .pf-mpt-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
   .pf-mpt-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   @keyframes mpt-apply-flash { 0%,100%{box-shadow:none} 30%{box-shadow:0 0 0 3px rgba(var(--accent-rgb),0.4)} }
@@ -2147,48 +1983,14 @@
     padding: 6px 16px 0;
     flex-wrap: wrap;
   }
-  .cv-seg {
-    display: inline-flex; align-items: center; flex-wrap: wrap;
-    background: var(--bg-subtle); border: 1px solid var(--border);
-    border-radius: var(--r-md); padding: 2px;
-  }
-  .cv-seg button {
-    background: transparent; border: 0; color: var(--text);
-    height: 22px; font-size: 12px; padding: 0 10px; border-radius: var(--r-sm);
-    cursor: pointer; font-weight: 500;
-  }
-  .cv-seg button:hover { background: var(--bg-canvas); }
-  .cv-seg button.active {
-    background: var(--bg-canvas); color: var(--accent);
-    font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-  }
-  /* Your own presets, appended after the built-ins. Green marks them as yours
-     at a glance; selecting one makes it accent like any other active chip.
-     These two rules MUST stay below `.cv-seg button.active` — the first is the
-     same (0,2,1) specificity, so source order is what decides the tie, and the
-     second is (0,3,1) so the active state wins regardless. */
-  .cv-seg button.cv-custom-chip { color: var(--pos); }
-  .cv-seg button.cv-custom-chip.active { color: var(--accent); }
-  .cv-seg-div {
-    width: 1px; align-self: stretch; margin: 2px 5px;
+  .cv-seg { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+  .cv-seg-div { width: 1px; height: 16px; margin: 0 7px;
     background: var(--border); flex: 0 0 auto;
   }
-  .cv-customize {
-    background: transparent; border: 1px dashed var(--border);
-    color: var(--muted); font-size: 12px; height: 28px; padding: 0 10px;
-    border-radius: var(--r-md); cursor: pointer;
-  }
-  .cv-customize:hover { color: var(--text); border-color: var(--text); }
-  .cv-fit-toggle {
-    background: var(--bg-canvas); border: 1px solid var(--border);
-    color: var(--muted); font-size: 12px; height: 28px; padding: 0 10px;
-    border-radius: var(--r-md); cursor: pointer; font-weight: 500;
-  }
-  .cv-fit-toggle:hover { color: var(--text); border-color: var(--text); }
-  .cv-fit-toggle.active {
-    color: var(--accent); border-color: var(--accent);
-    background: rgba(var(--accent-rgb), 0.08);
-  }
+  .cv-customize, .cv-fit-toggle { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background .12s, color .12s; }
+  .cv-customize:hover, .cv-fit-toggle:hover { background: var(--std); color: var(--text); }
+  .cv-fit-toggle { margin-left: auto; }
+  .cv-fit-toggle.active { background: var(--sel); color: var(--on-sel); }
   .cv-dirty {
     display: inline-flex; align-items: center; gap: 6px;
     background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4);
@@ -2269,18 +2071,10 @@
      (Off / 2C-Quantile / Quantile / Min-Max). Not `.cv-seg`: that is the
      column-view bar above, whose `.cv-seg button` rules outrank `.cv-seg-btn`
      and used to override every style here. */
-  .cv-heat-seg {
-    display: flex; border: 1px solid var(--border); border-radius: var(--r-sm);
-    overflow: hidden; flex: 0 0 auto;
-  }
-  .cv-seg-btn {
-    background: var(--bg-canvas); border: none; color: var(--muted);
-    font-size: 11px; padding: 4px 7px; cursor: pointer; white-space: nowrap;
-    border-left: 1px solid var(--border);
-  }
-  .cv-seg-btn:first-child { border-left: none; }
-  .cv-seg-btn.active { background: var(--accent); color: var(--on-accent); }
-  .cv-seg-btn:hover:not(.active) { filter: brightness(0.95); }
+  .cv-heat-seg { display: flex; gap: 2px; flex: 0 0 auto; }
+  .cv-seg-btn { height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .cv-seg-btn.active { background: var(--sel); color: var(--on-sel); font-weight: 600; }
+  .cv-seg-btn:hover:not(.active) { background: var(--std); color: var(--text); }
 
   .cv-modal-foot {
     display: flex; gap: 8px; align-items: center;
@@ -2288,19 +2082,14 @@
     border-top: 1px solid var(--border);
   }
   .cv-modal-foot .cv-name-input {
-    flex: 1; height: 28px; padding: 0 8px; font-size: 13px;
-    border: 1px solid var(--border); border-radius: var(--r-sm);
+    flex: 1; height: 30px; padding: 0 8px; font-size: 13px;
+    border: 1px solid var(--border); border-radius: 6px;
     background: var(--bg-canvas); color: var(--text);
   }
-  .cv-modal-foot button {
-    background: var(--bg-canvas); border: 1px solid var(--border);
-    color: var(--text); font-size: 12px; height: 28px; padding: 0 12px;
-    border-radius: var(--r-sm); cursor: pointer;
-  }
-  .cv-modal-foot button.primary {
-    background: var(--accent); border-color: var(--accent); color: var(--on-accent);
-  }
-  .cv-modal-foot button:hover { filter: brightness(0.95); }
+  .cv-modal-foot button { height: 30px; padding: 0 14px; justify-content: center; }
+  .cv-modal-foot button.primary { background: var(--pri); color: var(--on-pri); font-weight: 600; }
+  .cv-modal-foot button.primary:hover { background: var(--pri-hover); }
+  .cv-modal-foot button:hover:not(.primary) { background: var(--std-hover); }
 
   /* Table */
   .table-wrap { padding: 12px 16px 16px; overflow-x: auto; --table-scale: 1; }
@@ -2481,15 +2270,7 @@
   .an-mode-note b { color: var(--text); font-weight: 600; }
   .an-card h4.an-card-head { display: flex; align-items: center; gap: 8px; }
   .an-card h4.an-card-head .an-mode-note { margin-left: auto; }
-  .an-mode-btn {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--bg-canvas); border: 1px solid var(--border);
-    color: var(--text); font-weight: 600; font-size: 11.5px;
-    padding: 3px 10px; border-radius: 999px; cursor: pointer;
-    transition: border-color 0.12s ease, background 0.12s ease;
-    font-family: inherit;
-  }
-  .an-mode-btn:hover { border-color: var(--accent); background: var(--bg-subtle); }
+  .an-mode-btn { height: 26px; padding: 0 9px; }
   .an-mode-btn .an-caret { font-size: 9px; opacity: 0.7; transition: transform 0.12s ease; }
   .an-mode-btn.open .an-caret { transform: rotate(180deg); }
   .an-mode-menu {
@@ -2705,14 +2486,9 @@
   /* The one overlay close button (detail, methodology, optimizer and its guide,
      settings, full-screen tape): a red-tinted disc that fills solid red on hover.
      button.x-close outranks the bare-class button rules it sits among. */
-  button.x-close {
-    width: 30px; height: 30px; padding: 0; flex: none; border: 0; border-radius: 50%;
-    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-    background: rgba(var(--neg-rgb), 0.14); color: var(--neg);
-    transition: background .16s ease, color .16s ease, box-shadow .16s ease;
-  }
+  button.x-close { width: 30px; height: 30px; padding: 0; flex: none; border: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--muted); transition: background .12s, color .12s; }
   button.x-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; transition: transform .2s ease; }
-  button.x-close:hover, button.x-close:focus-visible { background: var(--neg); color: #fff; outline: none; }
+  button.x-close:hover, button.x-close:focus-visible { background: rgba(var(--neg-rgb), 0.14); color: var(--neg); outline: none; }
   button.x-close:hover svg { transform: rotate(90deg); }
   @media (prefers-reduced-motion: reduce) { button.x-close:hover svg, button.x-close:active { transform: none; } }
   button.x-close:focus-visible { box-shadow: 0 0 0 3px rgba(var(--neg-rgb), 0.3); }
@@ -2816,13 +2592,9 @@
     margin-bottom: 10px;
   }
   .m-toolbar-spacer { flex: 1; }
-  .m-toolbar-btn {
-    border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text);
-    height: 28px; padding: 0 10px; border-radius: var(--r-md); font-size: 12px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px;
-  }
-  .m-toolbar-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .m-toolbar-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .m-toolbar-btn { border: 0; background: none; color: var(--muted); height: 28px; padding: 0 9px; border-radius: 6px; font-size: 12.5px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .m-toolbar-btn:hover { background: var(--std); color: var(--text); }
+  .m-toolbar-btn.active { background: var(--sel); color: var(--on-sel); }
   .m-toolbar-btn .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
   .dot.sp { background: #8b5cf6; }
   .dot.sec { background: #f59e0b; }
@@ -2895,12 +2667,7 @@
   .model-erp-table tbody tr:nth-last-child(2) td { border-top: 1px solid var(--border); padding-top: 4px; }
   .settings-row.model-theory .settings-row-main { max-width: none; }
   .m-fc-ctl { position: absolute; top: 8px; right: 10px; display: flex; gap: 6px; z-index: 2; }
-  .m-fc-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-soft);
-    background: var(--bg-canvas); padding: 2px; }
-  .m-fc-seg button { border: 0; background: transparent; color: var(--muted); font: inherit;
-    font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 6px; cursor: pointer; }
-  .m-fc-seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-  .m-fc-seg button:hover { color: var(--accent); }
+  .m-fc-seg { display: inline-flex; gap: 2px; }
   /* Today's price as a gauge: a dashed level across the plot, its tag on the
      left axis among the ticks; the hover level (accent) moves the same way. */
   .m-gauge-line { stroke: var(--text); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.4; }
@@ -2949,17 +2716,13 @@
   .ef-btns { display: flex; gap: 6px; }
   .ef-btns .ef-btn { flex: 1 1 auto; }
   .ef-btns .ef-btn.pri { flex: 1 1 60%; }
-  .ef-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 6px 11px; border-radius: var(--r-md); font-size: 12.5px; font-weight: 600; line-height: 1.2;
-    border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text);
-    text-decoration: none; cursor: pointer; white-space: nowrap; font-family: inherit;
-  }
-  .ef-btn:hover, .ef-btn:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
-  .ef-btn.pri { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .ef-btn.pri:hover, .ef-btn.pri:focus-visible { filter: brightness(1.08); color: var(--on-accent); }
-  .ef-btn.off { border-style: dashed; color: var(--muted); background: transparent; cursor: default; font-weight: 500; }
-  .ef-btn.off:hover { border-color: var(--border); color: var(--muted); }
+  .ef-btn { justify-content: center; height: 30px; padding: 0 11px; text-decoration: none; }
+  .ef-btn:hover, .ef-btn:focus-visible { background: var(--std-hover); outline: none; }
+  .ef-btn:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .ef-btn.pri { background: var(--pri); color: var(--on-pri); font-weight: 600; }
+  .ef-btn.pri:hover, .ef-btn.pri:focus-visible { background: var(--pri-hover); }
+  .ef-btn.off { color: var(--muted); background: none; cursor: default; }
+  .ef-btn.off:hover { background: none; }
   .ef-btn svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .ef-cap, .ef-note { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
   .ef-cap { margin-top: 6px; }
@@ -2983,7 +2746,7 @@
   /* C1: the button on About's heading row */
   .m-sec.m-about { position: relative; }
   .m-about .eh-slot { position: absolute; right: 12px; top: 8px; }
-  .m-about .eh-open.ef-btn { padding: 4px 10px; font-size: 12px; }
+  .m-about .eh-open.ef-btn { height: 26px; padding: 0 10px; font-size: 12px; }
 
   /* The pop-up: over the stock window (50, or 88 over the Attention screen),
      under the plan popover (90), Settings (92) and confirmations (96). Not a
@@ -3292,18 +3055,11 @@
   .ns-updated { font-size: 11px; color: var(--muted); }
   .ns-lookback { display: inline-flex; align-items: center; gap: 4px; }
   .ns-lb-label { font-size: 11px; color: var(--muted); margin-right: 2px; cursor: default; }
-  /* Track record source switch: "Your holdings" | "Model (500 names)".
-     Bordered buttons: a source switch, not a period (those are pills). */
-  .ns-tr-src { display: inline-flex; gap: 4px; margin: 2px 0 10px; }
-  .ns-tr-src button {
-    background: transparent; border: 1px solid var(--border); color: var(--muted);
-    border-radius: var(--r-sm); font-size: 10.5px; padding: 3px 8px; cursor: pointer;
-  }
-  .ns-tr-src button:hover { border-color: var(--accent); color: var(--text); }
-  .ns-tr-src button.active {
-    border-color: var(--accent); color: var(--accent); font-weight: 700;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
+  /* Track record source switch: "Your holdings" | "Model (500 names)". */
+  .ns-tr-src { display: inline-flex; gap: 2px; margin: 2px 0 10px; }
+  .ns-tr-src button { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 11.5px; font-weight: 500; text-transform: none; letter-spacing: 0; cursor: pointer; transition: background .12s, color .12s; }
+  .ns-tr-src button:hover:not(.active) { background: var(--std); color: var(--text); }
+  .ns-tr-src button.active { background: var(--sel); color: var(--on-sel); font-weight: 600; }
   /* Resizable 2x2 quad. Column split is fr-based (zero-sum by construction);
      rows auto-size until the user drags the horizontal gutter, at which point
      pixel heights are frozen (.rows-fixed) and the cards scroll internally. */
@@ -3550,13 +3306,8 @@
   .svg-dot { transition: r 0.1s ease; cursor: default; }
   .svg-dot:hover { opacity: 0.75; }
   /* ---- Methodology link in the diagnostics header ---- */
-  .ns-methodology-link {
-    margin-left: 12px; padding: 1px 8px; font-size: 11px; font-weight: 600;
-    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
-    border-radius: var(--r-sm); background: transparent; color: var(--accent);
-    cursor: default; vertical-align: middle;
-  }
-  .ns-methodology-link:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .ns-methodology-link { margin-left: 12px; padding: 1px 6px; font-size: 12px; font-weight: 500; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: default; vertical-align: middle; }
+  .ns-methodology-link:hover { background: var(--std); color: var(--text); }
 
   /* ---- Methodology modal (90% viewport) ---- */
   .modal.methodology-modal {
@@ -3816,8 +3567,7 @@
      failure it reports (a stale environment silently disabling the ML model) was
      previously invisible everywhere except a log pane nobody opens. */
   .env-banner {
-    display: flex; align-items: center; gap: 10px;
-    padding: 7px 14px; font-size: 11.5px; line-height: 1.5;
+    display: flex; align-items: center; gap: 10px; padding: 5px 16px; font-size: 11.5px; line-height: 1.5;
     color: var(--text); border-bottom: 1px solid var(--border);
     background: color-mix(in srgb, var(--neg) 12%, var(--bg-subtle));
   }
@@ -3827,17 +3577,10 @@
     border-radius: var(--r-xs); padding: 0 4px;
   }
   .env-banner span { flex: 1; }
-  .env-banner-link {
-    background: transparent; border: 1px solid var(--border); color: var(--text);
-    font-size: 11px; padding: 3px 9px; cursor: pointer; border-radius: var(--r-sm);
-    font-family: inherit; flex: none;
-  }
-  .env-banner-link:hover { border-color: var(--accent); color: var(--accent); }
-  .env-banner-x {
-    background: transparent; border: none; color: var(--muted); cursor: pointer;
-    font-size: 15px; line-height: 1; padding: 0 2px; flex: none;
-  }
-  .env-banner-x:hover { color: var(--text); }
+  .env-banner-link { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; flex: none; }
+  .env-banner-link:hover { background: color-mix(in srgb, var(--text) 16%, transparent); }
+  .env-banner-x { width: 26px; height: 26px; padding: 0; margin-right: -6px; border: 0; border-radius: 6px; background: none; color: var(--text); cursor: pointer; font-size: 16px; line-height: 1; flex: none; }
+  .env-banner-x:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
   .settings-log-controls {
     display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
     margin-bottom: 8px; font-size: 11.5px; color: var(--muted);
@@ -3949,9 +3692,7 @@
   .inv-hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 0 8px; }
   .inv-value { font-size: 30px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
   /* Last month's change, its own line under the value (owner's layout A1). */
-  button.inv-analysis-btn { margin-left: auto; align-self: center; height: 34px; padding: 0 14px 0 9px; border: 1.5px solid var(--cta); border-radius: 5px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 9px; }
-  :root[data-theme="dark"] button.inv-analysis-btn { color: #fff; }
-  button.inv-analysis-btn:hover { background: color-mix(in srgb, var(--cta) 20%, transparent); }
+  button.inv-analysis-btn { margin-left: auto; align-self: center; height: 34px; padding: 0 14px 0 10px;  gap: 9px; font-size: 13.5px; }
   button.inv-analysis-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .inv-glyph { position: relative; display: block; flex: none; width: 22px; height: 18px; }
   .inv-glyph i { position: absolute; border-radius: 1px; background: currentColor; }
@@ -3980,7 +3721,6 @@
   .inv-chart-card.measuring .inv-cross, .inv-chart-card.measuring .inv-dot { opacity: 0 !important; }
   .inv-chart-bar { display: flex; align-items: center; gap: 12px; height: 30px; padding: 6px 4px 0; margin-bottom: 12px; }
   .inv-sma { display: inline-flex; gap: 6px; font-size: 11.5px; }
-  .inv-sma .pf-overlay-pill { padding: 3px 9px; }
   @container (max-width: 860px) { .inv-sma { display: none; } }
   .inv-chart-bar .pf-contrib-toggle { margin-left: 0; }
   /* "vs" sits halfway between the toggle and the picker: its gap to the
@@ -4111,10 +3851,10 @@
   .att-fs-head-l { display: flex; align-items: baseline; gap: 12px; min-width: 0; white-space: nowrap; }
   .att-fs-head-l .att-fs-sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .att-fs-head-r { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-  .att-fs-views button { min-width: 72px; height: 24px; font-size: 13px; padding: 0 16px; }
-  button.att-fs-gear { width: 30px; height: 30px; padding: 0; flex: none; border: 0; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: rgba(var(--accent-rgb), 0.10); color: var(--muted); transition: background .16s ease, color .16s ease; }
+  .att-fs-views button { min-width: 72px; font-size: 13px; padding: 0 16px; }
+  button.att-fs-gear { width: 30px; height: 30px; padding: 0; flex: none; border: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: none; color: var(--muted); transition: background .12s, color .12s; }
   button.att-fs-gear svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  button.att-fs-gear:hover, button.att-fs-gear:focus-visible { background: rgba(var(--accent-rgb), 0.20); color: var(--text); outline: none; }
+  button.att-fs-gear:hover, button.att-fs-gear:focus-visible { background: var(--std); color: var(--text); outline: none; }
   .att-fs-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(340px, 30vw, 440px); }
   .att-fs-main { padding: 18px 22px; overflow: hidden auto; min-width: 0; container-type: inline-size; }
   .att-fs-main.map { display: flex; flex-direction: column; overflow: hidden; }
@@ -4238,13 +3978,9 @@
   .att-fs-st b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .att-fs-det-k { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 16px 0 6px; }
   .att-fs-det-a { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-  .inv-att-tools { order: 3; flex: none; display: inline-flex; border-radius: var(--r-md); background: rgba(var(--accent-rgb), .14); }
-  button.inv-att-btn { width: 32px; height: 28px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--r-md); transition: background .14s ease; }
-  button.inv-att-btn + button.inv-att-btn { box-shadow: inset 1px 0 0 rgba(var(--accent-rgb), .3); border-radius: 0 var(--r-md) var(--r-md) 0; }
-  button.inv-att-btn:first-child:not(:last-child) { border-radius: var(--r-md) 0 0 var(--r-md); }
-  button.inv-att-btn:hover, button.inv-att-btn:focus-visible { background: rgba(var(--accent-rgb), .22); outline: none; }
-  button.inv-att-btn.blue { background: var(--cta); color: var(--on-cta); }
-  button.inv-att-btn.blue:hover, button.inv-att-btn.blue:focus-visible { background: var(--cta); filter: brightness(1.15); }
+  .inv-att-tools { order: 3; flex: none; display: inline-flex; gap: 2px; }
+  button.inv-att-btn { width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; transition: background .12s, color .12s; }
+  button.inv-att-btn:hover, button.inv-att-btn:focus-visible { background: var(--std); color: var(--text); outline: none; }
   button.inv-att-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   /* The column's own width, not the window's: zoom and the rail both change it,
      and the table must never scroll sideways. Least needed goes first: Reports
@@ -4464,7 +4200,7 @@
   .inv-att-more { display: block; margin: 6px 0 0 auto; font-size: 11.5px; }
   /* The unread badge on the My Investments topbar button: a count, red when
      an unread item needs a look, gray otherwise. */
-  .topbar button.tab-btn .inv-badge { display: inline-block; min-width: 16px; height: 16px; line-height: 16px; padding: 0 4px; margin-left: 6px; border-radius: 8px; font-size: 10.5px; font-weight: 700; text-align: center; background: var(--muted); color: var(--bg); vertical-align: 1px; }
+  .topbar button.tab-btn .inv-badge { min-width: 16px; height: 16px; line-height: 16px; padding: 0 4px; border-radius: 8px; font-size: 10.5px; font-weight: 700; text-align: center; background: var(--mast-line); color: #fff; }
   .topbar button.tab-btn .inv-badge.high { background: var(--neg); color: #fff; }
   .att-rule { display: inline-flex; align-items: center; gap: 6px; }
   .att-num { width: 64px; padding: 3px 6px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); }
@@ -4576,7 +4312,7 @@
   .inv-comp-starter:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
   .inv-comp-starter svg { width: 15px; height: 15px; color: var(--accent); }
   .inv-review .primary, .inv-pop .primary {
-    padding: 7px 18px; border-radius: var(--r-md); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+    padding: 7px 18px; border-radius: 6px; border: 0; background: var(--pri); color: var(--on-pri);
     font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   }
   .inv-review .primary:disabled { opacity: 0.55; cursor: default; }
@@ -4733,7 +4469,7 @@
   .inv-rev-skipped summary { cursor: pointer; }
   .inv-rev-skipped ul { margin: 6px 0 0; padding-left: 18px; }
   .inv-rev-foot { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
-  .inv-rev-foot > button:not(.primary) { padding: 7px 16px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .inv-rev-foot > button:not(.primary) { height: 32px; padding: 0 16px; }
   .inv-rev-count { flex: 1; text-align: right; font-size: 12.5px; color: var(--warn); }
 
   /* Adding by hand and editing (owner's E2): a company header, big numbers,
@@ -4767,16 +4503,10 @@
   .inv-anchor .inv-add { order: 3; }
   .inv-anchor .inv-cols-btn { margin-right: 6px; }
   .inv-anchor::after { order: 2; }
-  .inv-add {
-    flex: none; font-size: 11.5px; font-weight: 600; padding: 3px 10px; border-radius: var(--r-md); cursor: pointer;
-    border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text);
-  }
-  .inv-add:hover { border-color: var(--accent); }
-  /* The page's one call to action: the model price button's red, a step under
-     the tabs' size (owner's pick from mockups, 2026-11-02). */
-  .inv-add.inv-add-go { height: 26px; padding: 0 14px; font-size: 12.5px; font-weight: 700; border-color: transparent; background: #d65555; color: #fff; }
-  .inv-add.inv-add-go:hover { background: #bf4343; border-color: transparent; }
-  .inv-add.inv-add-go:active { background: #9a3333; }
+  .inv-add { flex: none; height: 28px; padding: 0 12px; }
+  /* The page's one call to action. */
+  .inv-add.inv-add-go { background: var(--pri); color: var(--on-pri); font-weight: 600; }
+  .inv-add.inv-add-go:hover { background: var(--pri-hover); }
   /* Holdings and Drivers head the section as tabs (TradingView's pattern). */
   .inv-hold-head { display: flex; align-items: flex-end; gap: 8px; margin: 14px 0 8px; border-bottom: 1px solid var(--border); }
   .inv-hold-head .sp { flex: 1; }
@@ -4787,11 +4517,10 @@
   .inv-htab.on { color: var(--text); border-bottom-color: var(--accent); }
   .inv-htab:hover:not(.on) { color: var(--text); }
   .inv-htab small { font-size: 12px; font-weight: 500; color: var(--muted); }
-  .inv-htool { height: 26px; padding: 0 12px; font-size: 12.5px; font-weight: 600; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text); cursor: pointer; }
-  .inv-htool:hover:not(:disabled) { border-color: var(--accent); }
+  .inv-htool { height: 28px; padding: 0 12px; }
   .inv-htool:disabled { opacity: .45; cursor: default; }
   .inv-add:disabled { opacity: 0.45; cursor: default; }
-  .inv-add.inv-cols-btn[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg-canvas); }
+  .inv-add.inv-cols-btn[aria-pressed="true"] { background: var(--sel); color: var(--on-sel); }
 
   /* Drivers: the holdings table's other view. Rows are a grid per tab,
      bars keep the classic data colours, risk the same fixed blue as the table. */
@@ -4921,7 +4650,6 @@
   .inv-pop .inv-f input, .inv-pop .inv-f select { height: 32px; padding: 0 10px; border-radius: var(--r-md); font-size: 13px; }
   .inv-pop .inv-f-row { gap: 10px; }
   .inv-pop .inv-form-btns { margin-top: 4px; }
-  .inv-pop .inv-form-btns button { height: 30px; padding: 0 16px; font-size: 12.5px; }
   .inv-f input, .inv-f select {
     height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-sm);
     background: var(--bg-canvas); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; min-width: 0;
@@ -4943,15 +4671,12 @@
   .inv-form-err:empty { display: none; }
   .inv-form-btns { display: flex; gap: 6px; align-items: center; }
   .inv-form-btns span { flex: 1; }
-  .inv-form-btns button { font-size: 12px; height: 28px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--bg-canvas); color: var(--text); cursor: pointer; }
-  .inv-form-btns button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .inv-form-btns button { height: 30px; padding: 0 14px; justify-content: center; }
+  .inv-form-btns button.primary { background: var(--pri); color: var(--on-pri); font-weight: 600; }
   .toast .toast-act { margin-left: 12px; border: none; background: none; color: var(--accent); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 
-  /* The real book as a pinned pill in the Portfolio tab, in the theme's red. */
-  .pf-tab.pf-tab-book { color: var(--book); border-color: rgba(var(--book-rgb), 0.55); font-weight: 600; }
-  .pf-tab.pf-tab-book:hover { border-color: var(--book); background: rgba(var(--book-rgb), 0.06); }
-  .pf-tab.pf-tab-book.active { background: rgba(var(--book-rgb), 0.12); border-color: var(--book); color: var(--book); box-shadow: 0 0 0 1px rgba(var(--book-rgb), 0.25); }
-  [data-theme="dark"] .pf-tab.pf-tab-book.active { color: #fff; background: rgba(var(--book-rgb), 0.28); }
+  /* The real book in the Portfolio tab: a dot in the theme's red. */
+  .pf-tab-book::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--book); }
   #input-panel.pf-book-ro .co-search, #input-panel.pf-book-ro .pf-chip-x { display: none; }
 
   /* --- Windows: borderless (v1.28.6) --------------------------------------
@@ -5051,18 +4776,18 @@
   .settings-seg-opt:hover { color: var(--text); background: transparent; }
   .settings-seg-opt.active, .settings-seg-opt.active:hover {
     color: var(--text); font-weight: 600; border: 0;
-    background: color-mix(in srgb, var(--text) 12%, transparent);
+    background: var(--sel);
   }
   .settings-seg-opt:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--accent); }
 
   /* Buttons: soft fills, no outline. */
   .settings-btn,
   .settings-pane .att-rule button {
-    height: 30px; padding: 0 14px; border: 0; border-radius: 7px;
-    background: var(--hover); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
+    height: 30px; padding: 0 14px; border: 0; border-radius: 6px;
+    background: var(--std); color: var(--text); font: inherit; font-size: 13px; font-weight: 500;
     cursor: pointer;
   }
-  .settings-btn:hover, .settings-pane .att-rule button:hover { filter: brightness(1.12); border: 0; color: var(--text); }
+  .settings-btn:hover, .settings-pane .att-rule button:hover { background: var(--std-hover); color: var(--text); }
   .settings-btn:disabled, .settings-pane .att-rule button:disabled { opacity: .45; cursor: default; filter: none; }
   .settings-btn:disabled:hover { border: 0; color: var(--text); }
   .settings-btn.danger, .settings-btn.danger:hover { background: rgba(var(--neg-rgb), 0.14); color: var(--neg); border: 0; }
@@ -5076,9 +4801,7 @@
     font-weight: 400; filter: none; margin-left: 0;
   }
   .settings-pane .att-rule .settings-seg .settings-seg-opt:hover { color: var(--text); }
-  .settings-pane .att-rule .settings-seg .settings-seg-opt.active {
-    color: var(--text); font-weight: 600; background: color-mix(in srgb, var(--text) 12%, transparent);
-  }
+  .settings-pane .att-rule .settings-seg .settings-seg-opt.active { background: var(--sel); color: var(--on-sel); font-weight: 600; }
   .settings-pane .att-rule .settings-seg + .att-rule, .settings-pane .att-rule .settings-seg + input { margin-left: 8px; }
 
   /* API key field: a sunk field, no outline. */
@@ -5086,32 +4809,18 @@
   .settings-row .bench-trigger { height: 30px; padding: 0 12px; }
   .settings-key-input:focus { box-shadow: inset 0 0 0 1.5px var(--accent); }
 
-  /* --- Topbar right cluster (v1.28.7) -------------------------------------
-     No outlines: currency is a soft pill (no caret), the theme switch is ONE
-     soft pill with the track inside, the gear is a bare icon that fills on
-     hover. `.topbar button.x` (0,2,1) because `.topbar button` (0,1,1) sets
-     border, background and height on every topbar button. */
-  .topbar button.fx-btn {
-    border: 0; border-radius: 999px; background: var(--hover); padding: 0 13px;
-    font-size: 13px;
-  }
-  .topbar button.fx-btn:hover, .topbar button.fx-btn.open { border: 0; filter: brightness(1.12); background: var(--hover); }
-  /* Which portfolio shows: the benchmark picker's menu on the currency pill.
+  /* Top bar, right end: the currency and the open portfolio are text with a
+     caret; theme and Settings are bare icons. */
+  .topbar button.fx-btn.open, .topbar .bench-dd.open button.bench-trigger { background: var(--mast-hover); color: var(--mast-hi); }
+  /* Which portfolio shows: the benchmark picker's menu.
      Shrinks last, so the status text beside it gives way first. */
   .topbar .status.status-clip { visibility: hidden; }
   .topbar .book-pill { display: inline-flex; flex: 0 .12 auto; min-width: 72px; }
   .topbar .book-pill:empty { display: none; }
   .topbar .book-pill .bench-dd { display: inline-flex; min-width: 0; }
-  .topbar .book-pill button.bench-trigger { min-width: 0; max-width: 100%; color: var(--text); gap: 6px; }
-  .topbar .book-pill button.bench-trigger > span {
-    display: block; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap; font-weight: 600; letter-spacing: .02em;
-  }
-  .topbar .book-pill .bench-caret { flex: none; color: var(--muted); }
-  /* Not the currency pill's brightness(): that bleaches --hover to white on the light theme. */
-  .topbar .book-pill button.bench-trigger:hover, .topbar .book-pill .bench-dd.open button.bench-trigger {
-    filter: none; background: color-mix(in srgb, var(--accent) 16%, var(--hover));
-  }
+  .topbar .book-pill button.bench-trigger { min-width: 0; max-width: 100%; }
+  .topbar .book-pill button.bench-trigger > span { display: block; min-width: 0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .book-pill .bench-caret { flex: none; }
   .topbar .book-pill .bench-menu { left: auto; right: 0; min-width: 240px; max-width: 300px; }
   .topbar .book-pill .bench-opt-key { display: none; }
   .topbar .book-pill .bench-opt-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -5137,19 +4846,11 @@
   .settings-key-input.books-name::placeholder { font-weight: 400; }
   .confirm-body p { margin: 0 0 8px; }
   .confirm-body p:last-child { margin-bottom: 0; }
-  .topbar button.theme-switch {
-    border: 0; border-radius: 999px; background: var(--hover); padding: 0 11px; gap: 8px;
-  }
-  .topbar button.theme-switch:hover { border: 0; filter: brightness(1.12); background: var(--hover); }
-  .topbar button.theme-switch .ts-icon { font-size: 13px; }
-  .topbar button.gear-btn {
-    width: 30px; height: 30px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
-  }
-  .topbar button.gear-btn svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .topbar button.gear-btn:hover { border: 0; background: var(--hover); color: var(--text); }
-  /* The off track must read against the pill's own --hover fill (light mode's
-     --border track vanished into it). */
-  .topbar .theme-switch:not(.bbg) .ts-track:not(.on) { background: color-mix(in srgb, var(--text) 24%, transparent); }
+  .topbar button.theme-switch, .topbar button.gear-btn { width: 30px; padding: 0; justify-content: center; margin-left: 2px; }
+  .topbar button.gear-btn .ico { width: 18px; height: 18px; }
+  /* The icon shows where a click goes: the sun in dark, the moon in light. */
+  [data-theme="light"] #ts-sun, html:not([data-theme="light"]) #ts-moon { display: none; }
+  [data-theme="bloomberg"] #ts-sun { color: var(--accent); }
 
 /* ===========================================================================
    Phase 4: the weights row, the Weight Center, what-ifs, rebalance, the
@@ -5163,28 +4864,20 @@
     padding: 12px 16px 11px; background: var(--bg-canvas); border-bottom: 1px solid var(--border);
   }
   .pf-wlabel { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text); white-space: nowrap; line-height: 30px; }
-  .pf-wrow .pf-mode-bar { max-width: none; overflow: visible; gap: 6px; flex-wrap: nowrap; min-width: 0; padding: 0; }
-  .pf-wrow .pf-mode-pill { height: 30px; padding: 0 14px; font-size: 12.5px; color: var(--text); gap: 6px; flex: none; }
+  .pf-wrow .pf-mode-bar { max-width: none; overflow: visible; gap: 2px; flex-wrap: nowrap; min-width: 0; padding: 0; }
   /* A long set name: cut, the whole name in the tip; the row measures what fits (wrowFit). */
   .pf-wrow .pf-pill-t { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pf-wrow.meta-below { flex-wrap: wrap; row-gap: 2px; }
   .pf-wrow.meta-below .pf-wmeta { order: 5; flex-basis: 100%; text-align: right; }
-  .pf-wrow .pf-mode-pill.active { color: var(--on-accent); }
-  .pf-wrow .pf-mode-pill.more { color: var(--muted); border-style: dashed; padding: 0 11px 0 13px; background: var(--bg-canvas); font-family: inherit; }
-  .pf-wrow .pf-mode-pill.more:hover, .pf-wrow .bench-dd.open .pf-mode-pill.more { color: var(--text); border-color: var(--accent); }
+  .pf-wrow .pf-mode-pill.more { padding-right: 9px; }
+  .pf-wrow .bench-dd.open .pf-mode-pill.more { background: var(--std); color: var(--text); }
   .pf-wrow .pf-mode-pill.more .bench-caret { width: 10px; height: 10px; }
   .pf-wsep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; flex: none; }
   .pf-wspacer { flex: 1; }
   .pf-wmeta { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
   .pf-wmeta b { color: var(--text); font-weight: 600; }
   .pf-wmeta b.wi-book, .wi-book { color: var(--book); }
-  .pf-wc-btn {
-    display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 11px; flex: none;
-    border-radius: 999px; border: 1px solid rgba(var(--accent-rgb), .55); background: rgba(var(--accent-rgb), .10);
-    color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; white-space: nowrap;
-  }
-  [data-theme="dark"] .pf-wc-btn { color: #cfe6f8; }
-  .pf-wc-btn:hover { background: rgba(var(--accent-rgb), .18); }
+  .pf-wc-btn { height: 30px; padding: 0 12px; flex: none; }
   .pf-wc-btn[hidden] { display: none; }
   .pf-wc-btn svg, .wi-strip-btn svg, .wi-rb-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
   .pf-wrow .bench-menu { min-width: 280px; }
@@ -5216,18 +4909,17 @@
   .wc-chip.on .bx::after { content: ""; width: 6px; height: 3px; border: solid var(--on-accent); border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg) translate(0.5px, -0.5px); }
   .wc-chip.book.on { background: rgba(var(--book-rgb), .14); }
   .wc-chip.book.on .bx { background: var(--book); }
-  .wc-dseg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--surface-sunk); }
-  .wc-opt .wc-dseg { background: var(--surface-raised); }
+  .wc-dseg { display: inline-flex; gap: 2px; }
   .wc-dseg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 12px; color: var(--muted); font-weight: 500; white-space: nowrap; cursor: pointer; }
-  .wc-dseg button.on { background: var(--hover); color: var(--text); font-weight: 650; }
+  .wc-dseg button.on { background: var(--sel); color: var(--on-sel); font-weight: 600; }
   .wc-dseg button:disabled { cursor: default; opacity: .6; }
   .wc-tick-key { display: inline-block; width: 2px; height: 11px; background: var(--book); vertical-align: -1px; margin: 0 5px 0 10px; }
   .wc-btn {
-    height: 30px; padding: 0 14px; border-radius: 7px; border: 0; background: var(--hover); color: var(--text);
-    font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;
+    height: 30px; padding: 0 14px; border-radius: 6px; border: 0; background: var(--std); color: var(--text);
+    font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px;
   }
   .wc-btn:disabled { opacity: .5; cursor: default; }
-  .wc-btn.primary { background: var(--accent); color: var(--on-accent); }
+  .wc-btn.primary { background: var(--pri); color: var(--on-pri); }
   .wc-btn.ghost { background: transparent; color: var(--accent); padding: 0 8px; }
   .wc-btn.sm { height: 26px; padding: 0 10px; font-size: 12px; }
   .wc-sp { flex: 1; }
@@ -5291,7 +4983,7 @@
   .pf-tab-add.pf-tab-newbook:hover { color: var(--text); border-color: rgba(var(--book-rgb), .7); }
   .pf-tab-add.pf-tab-newbook:disabled { opacity: .55; cursor: progress; }
   .wi-strip {
-    display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; padding: 0 2px 10px;
+    display: flex; align-items: center; gap: 10px; margin: 2px 0 12px; padding: 0 0 10px;
     border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); flex-wrap: wrap;
   }
   .wi-strip[hidden] { display: none; }
@@ -5301,8 +4993,8 @@
   .wi-strip-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 0; background: transparent; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
   .wi-strip-btn:hover { text-decoration: underline; }
   .wi-rb-btn {
-    display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; border-radius: 999px; border: 0;
-    background: var(--cta); color: var(--on-cta); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; border-radius: 6px; border: 0;
+    background: var(--pri); color: var(--on-pri); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
   }
   .wi-rb-btn:hover { filter: brightness(1.12); }
   .wi-rb-btn:disabled { opacity: .5; cursor: default; filter: none; }
@@ -5422,8 +5114,8 @@
   .rb-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px 12px 22px; background: var(--surface-sunk); }
   .rb-disc { flex: 1; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
   .rb-disc b { color: var(--text); font-weight: 600; }
-  .rb-foot button { height: 32px; padding: 0 14px; border-radius: 7px; border: 0; background: var(--hover); color: var(--text); font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer; white-space: nowrap; }
-  .rb-foot button.primary { background: var(--accent); color: var(--on-accent); }
+  .rb-foot button { height: 32px; padding: 0 14px; }
+  .rb-foot button.primary { background: var(--pri); color: var(--on-pri); }
 
   /* ---- Optimize: a saved set selected on the chart ---- */
   .pf-mpt-sethead { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; font-size: 12.5px; }

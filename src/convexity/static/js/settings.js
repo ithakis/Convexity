@@ -54,7 +54,7 @@ const SETTINGS_SECTIONS = [
       { id: "builtins", label: "Built-in presets",
         keywords: ["default", "fundamentals", "momentum", "revert", "factory", "reset"] },
       { id: "customs", label: "Your presets",
-        keywords: ["custom", "saved", "delete", "remove", "green"] },
+        keywords: ["custom", "saved", "delete", "remove"] },
     ],
     render: renderSettingsColumnPresets,
   },
@@ -516,7 +516,7 @@ function renderSettingsColumnPresets(el) {
   el.innerHTML =
     `<div class="settings-subhead">Built-in presets</div>` + builtins +
     `<div class="settings-subhead">Your presets</div>` + customs +
-    `<div class="settings-section-sub">Your presets appear as green chips on the column
+    `<div class="settings-section-sub">Your presets appear as chips on the column
       bar, after Momentum, in the order you created them.</div>`;
 
   el.querySelectorAll("[data-revert]").forEach(b => {
