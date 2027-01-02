@@ -484,6 +484,14 @@ _MEANT = {
 }  # fmt: skip
 
 
+# Limits people state in words. Left to the model alone when the text negates.
+_POSITIVE = {
+    "fcf": re.compile(r"\bpositive (?:free )?cash ?flows?\b", re.IGNORECASE),
+    "net_margin": re.compile(r"\bprofitable\b|\b(?:make|makes|making|turn|turns) (?:a |an? \w+ )?profits?\b", re.IGNORECASE),
+}  # fmt: skip
+_NEGATED = re.compile(r"\b(?:not|never|without|no)\b|n't\b", re.IGNORECASE)
+
+
 def _stated(limits: list[dict], text: str) -> tuple[list[dict], list[dict]]:
     """(limits on a figure the request speaks of, limits the model made up).
     The small model added "positive free cash flow" to half its answers
@@ -497,13 +505,18 @@ def _stated(limits: list[dict], text: str) -> tuple[list[dict], list[dict]]:
 
 
 def _limits(answer: dict, text: str) -> tuple[list[dict], list[dict]]:
-    """`_stated` for the answer, plus the limits the request states in numbers
-    and the model forgot."""
+    """`_stated` for the answer, plus the limits the request states and the
+    model forgot."""
     asked, invented = _stated(
         search.validate({"filters": answer.get("must_have")})["filters"], text
     )
     have = {f["field"] for f in asked}
-    asked += [f for f in search.parse_rules(text)[0]["filters"] if f["field"] not in have]
+    stated = search.parse_rules(text)[0]["filters"]
+    if not _NEGATED.search(text):
+        stated += [
+            {"field": k, "op": "gt", "value": 0.0} for k, rx in _POSITIVE.items() if rx.search(text)
+        ]
+    asked += [f for f in stated if f["field"] not in have]
     return asked, invented
 
 

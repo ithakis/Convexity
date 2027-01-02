@@ -182,6 +182,12 @@ def test_limits_come_from_the_request_not_from_the_model():
     made_up = {"must_have": [{"field": "fcf", "op": "gt", "value": 0}]}
     assert [len(x) for x in agent._limits(made_up, "pure uranium miners")] == [0, 1]
     assert [len(x) for x in agent._limits(made_up, "miners with positive cash flow")] == [1, 0]
+    for text, want in (
+        ("nuclear companies with positive free cash flow", ["fcf"]),
+        ("cybersecurity companies that make a profit", ["net_margin"]),
+        ("biotech that does not make a profit yet", []),
+    ):
+        assert [f["field"] for f in agent._limits({}, text)[0]] == want
     asked, _ = agent._limits({}, "the founder is still the CEO and revenue grows more than 20%")
     assert [(f["field"], f["op"], f["value"]) for f in asked] == [("revenue_growth", "gt", 20.0)]
 
