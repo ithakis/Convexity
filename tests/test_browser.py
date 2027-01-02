@@ -168,6 +168,23 @@ def test_a_row_opens_the_stock_window_and_escape_closes_it(portfolio, page):
     pw.expect(page.locator("#modal-bg")).to_be_hidden()
 
 
+def test_names_show_while_typing(page):
+    page.click("#edit-btn")
+    page.locator("#co-q").press_sequentially("micros")
+    see(page, ".co-card", "Microsoft")
+    pw.expect(page.locator(".co-card .wait")).to_have_count(0, timeout=WAIT)  # figures follow
+
+
+def test_a_description_goes_to_the_agent_and_shows_its_steps(page):
+    page.click("#edit-btn")
+    page.fill("#co-q", "companies that make graphics chips")
+    see(page, "#co-go.ask", "Ask AI")
+    page.press("#co-q", "Enter")
+    see(page, ".co-card", "Source: company description")
+    page.click("#co-how summary")
+    see(page, "#co-log li", "Searching")
+
+
 def test_the_weight_center_opens(portfolio, page):
     page.click("#pf-wc-open")
     see(page, "#pf-weights-body", "AAPL")

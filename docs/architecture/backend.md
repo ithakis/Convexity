@@ -2449,6 +2449,30 @@ the page shows it as chips, every search prints one `[search]` line.
   the screener (a loss over negative equity is a "high" ROE on Yahoo).
   **After any prompt, rule or model change run `scripts/eval_search.py`** (22
   live cases, the user's NVIDIA key via env; all must pass).
+  `scripts/eval_search_results.py` scores the companies that come back (20
+  questions with an answer key; figures are checked against Yahoo at run time),
+  and `scripts/eval_agent_model.py` whether a model can call tools in a loop.
+  **Names first, figures after** (2027-01-01): matching a name is local and
+  takes well under a second, but the card figures wait on Yahoo `.info`
+  (about 1 s a page, 14 to 16 s on a slow day, on the owner's Mac). `search.suggest` ({typing: true})
+  answers while the user types and never leaves the computer, `{figures: false}`
+  returns the results without figures, and `{query, fill: [tickers]}` fetches
+  them. `_plan` is the one place that decides whether a text needs the AI.
+  **The agent** (`agent.py`, 2027-01-01) answers what `_plan` calls "ask":
+  POST `{q, ask: true, id}` streams `{type: "step", part, text, s}` lines, then
+  a `result` in the shape of `run`; `{finish: id}` makes it answer with what it
+  has, and closing the connection drops it. Nemotron Ultra picks tools in a
+  loop (descriptions, web, screener, names, facts), at most 6 steps and 75 s.
+  NVIDIA refuses that model often (429), so after two failures in a turn the
+  small model takes the turn, and a note says so if it gave the answer.
+  The checks are code (`_settle`): a company must be a real listing whose
+  ticker belongs to its name (its card says where it came from), an unknown
+  figure is not a pass, and `_limits` drops figure limits the request never
+  mentions and adds stated ones the model forgot. When the agent gives up, the plain search answers and says so. Web search is Tavily:
+  its keyless mode refused 21 of 30 calls in a run of the 20 questions, so a
+  free key (Settings, `TAVILY_API_KEY`) is worth having, and a refusal takes
+  the tool away for ten minutes. After a change to its
+  prompt, tools or model run `scripts/eval_search_results.py --agent`.
   **The AI step is a hedged request** (`search._hedged_call`, 2026-10-22):
   the careful model (nemotron-3-ultra, 3–33 s) and the fast one (the News
   read's chain head, lightning-30b, ~2 s) are asked at once; the careful

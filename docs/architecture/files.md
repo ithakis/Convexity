@@ -33,6 +33,8 @@
 │   ├── resolver.py              ← resolve_symbol() pipeline (fuzzy input → Yahoo ticker) — §4
 │   ├── symbol_db.py             ← Symbol pack: format, weekly download, fuzzy lookup, categories — §6
 │   ├── symbol_build.py          ← `convexity build-symbols` (run by CI): every Yahoo listing → the pack — §6, §13
+│   ├── agent.py                 ← Company search agent: the model loop, its tools, the checks on its answer — §6
+│   ├── company_text.py          ← What 92,000 companies say they do: pinned download, full-text index — §6
 │   ├── search.py                ← Company search: field registry, rule + LLM parsers, executor (/api/search) — §6
 │   ├── helpers.py                ← Shared small utilities (dividend-yield normalisation, etc.)
 │   ├── xlsx_export.py           ← One-sheet-per-portfolio Excel export — §7
@@ -100,7 +102,7 @@
 │   ├── architecture/             ← The deep sections of these notes (see the map in CLAUDE.md)
 │   ├── METRICS_AUDIT.md          ← The 2026-09-29 finance-math audit that tests/test_finance_math.py pins
 │   └── ml_sentiment_design.md / ml_sentiment_lit_review.md ← The Market read's design record and literature review
-├── scripts/                      ← Dev scripts (smoke_test_server.py, benchmark_news_read.py, eval_import.py, eval_search.py, seed_demo_book.py, …)
+├── scripts/                      ← Dev scripts (smoke_test_server.py, benchmark_news_read.py, eval_import.py, eval_search.py, eval_search_results.py, eval_agent_model.py, seed_demo_book.py, …)
 ├── ml/                           ← FNSPID training pipeline for the Market read — docs/ml_sentiment_design.md
 ├── pyproject.toml                ← THE dependency manifest + entry points (`convexity`, `convexity-app`) — §3, §4
 ├── uv.lock                       ← uv lockfile solved from pyproject.toml (CI installs exactly this) — §13

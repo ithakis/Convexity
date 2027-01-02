@@ -29,7 +29,7 @@ SENTINEL = "SENTINELkey0123456789abcdefXYZ"
 @pytest.fixture(autouse=True)
 def _no_ambient_keys(tmp_path, monkeypatch):
     """No env keys: a developer's real ones must not leak into the tests."""
-    for var in ("FINNHUB_API_KEY", "NVIDIA_API_KEY"):
+    for var in ("FINNHUB_API_KEY", "NVIDIA_API_KEY", "TAVILY_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(helpers, "_CONFIG_WARNED", [])
     monkeypatch.setattr(keys, "_MALFORMED_WARNED", [])

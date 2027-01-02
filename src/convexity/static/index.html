@@ -88,9 +88,14 @@
       <svg class="co-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4 14 14"/></svg>
       <span class="co-ai" id="co-ai" hidden title="The AI read this search">&#10022; AI</span>
       <input id="co-q" type="search" spellcheck="false" aria-label="Find companies"
-        placeholder="Add companies: a name, a theme, criteria like &quot;tech with D/E &lt; 0.8&quot;, or paste tickers">
+        placeholder="Add companies: a name, tickers, or describe what you are looking for">
       <button class="co-go" id="co-go" type="submit">Search</button>
     </form>
+    <!-- The AI agent at work: one line, what it is doing, Finish now. -->
+    <div class="co-run" id="co-run" hidden>
+      <div class="co-line" id="co-line" role="progressbar" aria-label="Search progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+      <div class="co-now"><span id="co-step" aria-live="polite"></span><time id="co-time"></time><button type="button" class="co-link" id="co-finish">Finish now</button></div>
+    </div>
     <div class="co-out" id="co-out" hidden>
       <div class="co-chips" id="co-chips"></div>
       <div class="co-edit" id="co-edit" hidden></div>
@@ -98,9 +103,11 @@
       <div class="co-grid" id="co-grid"></div>
       <div class="co-foot">
         <button type="button" class="co-link" id="co-more">Show more</button>
+        <button type="button" class="co-link" id="co-deep" hidden>Search deeper with AI</button>
         <span class="spacer"></span>
         <button type="button" class="co-add" id="co-add" disabled>Add</button>
       </div>
+      <details class="co-how" id="co-how" hidden><summary>How it found these</summary><ol id="co-log"></ol></details>
     </div>
   </div>
 

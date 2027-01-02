@@ -9,6 +9,14 @@ Versions 1.13.1 onward were developed on the `distribution` branch and are
 released together as **v2.0.0** when `distribution` becomes `main` (the app's
 launch); until then they have no tags or GitHub Releases of their own.
 
+## 1.41.0 — 2027-01-02
+
+- **Describe the companies you want, and an AI agent looks for them.** In "Add companies", a request such as "nuclear companies that could power data centers, with positive free cash flow" turns the button into **Ask AI**. The agent searches what 92,000 listed companies say they do, the web and Yahoo's screener, then checks the figures before it shows a company. A line shows its progress and what it is doing; "Finish now" makes it answer with what it has. It usually takes about half a minute.
+- **Names and tickers are instant.** They are matched on your computer as you type, with no AI; Yahoo's figures fill in after.
+- Each company says why it fits and where it was found. Conditions you did not ask for are not applied, and a company whose figure is unknown is left out and named.
+- NVIDIA's free service is often busy. A smaller model then steps in, and the answer says so when it chose the companies.
+- **Settings → API keys has a field for a free Tavily key**, which web search needs to work reliably. The words of a request are sent to Tavily. The company descriptions are downloaded once (20 MB).
+
 ## 1.40.0 — 2027-01-01
 
 - **Convexity keeps your data fresh by itself while it is open.** Once a day, from 6:00, the first time you leave it alone for five minutes, it updates everything: company data, analysts, news and prices, for My Investments and every portfolio, one company at a time in the background. Left open overnight, it is ready in the morning; if the computer was asleep, it runs later that day. Pressing Refresh stops it, and it goes on where it was the next time you are away.

@@ -1,6 +1,6 @@
 """API keys: Settings -> API keys (Phase 6).
 
-Stores the Finnhub and NVIDIA NIM keys in the data folder's ``config.json``
+Stores the Finnhub, NVIDIA NIM and Tavily keys in the data folder's ``config.json``
 (the same file and field names ``helpers._load_local_secret`` reads), reloads
 them into the running modules without a restart, and tests them with one cheap
 call each.
@@ -35,13 +35,16 @@ from convexity import helpers, paths
 PROVIDERS: dict[str, str] = {
     "finnhub": "FINNHUB_API_KEY",
     "nvidia": "NVIDIA_API_KEY",
+    "tavily": "TAVILY_API_KEY",
 }
-_LABELS = {"finnhub": "Finnhub", "nvidia": "NVIDIA NIM"}
+_LABELS = {"finnhub": "Finnhub", "nvidia": "NVIDIA NIM", "tavily": "Tavily"}
 
 # Module constants so tests (and a scratch E2E launcher) can point the Test
 # buttons at a local stub instead of the real providers.
 _FINNHUB_BASE = "https://finnhub.io/api/v1/"
 _NVIDIA_BASE = "https://integrate.api.nvidia.com/v1"
+_TAVILY_BASE = "https://api.tavily.com/"
+_TAVILY_LIMITER = helpers._RateLimiter(max_per_min=30, name="tavily")
 _FH_TIMEOUT_S = 8.0
 _NV_TIMEOUT_S = 20.0
 _MAX_KEY_LEN = 512
@@ -246,6 +249,12 @@ def check(provider) -> dict:
             headers={"X-Finnhub-Token": key, "User-Agent": "Convexity/1.0"},
         )
         res = _call(req, _FH_TIMEOUT_S, helpers._FH_LIMITER)
+    elif provider == "tavily":  # the account's usage: costs no search
+        req = urllib.request.Request(
+            _TAVILY_BASE + "usage",
+            headers={"Authorization": f"Bearer {key}", "User-Agent": "Convexity/1.0"},
+        )
+        res = _call(req, _FH_TIMEOUT_S, _TAVILY_LIMITER)
     else:
         from convexity.news_sentiment import active_model
 

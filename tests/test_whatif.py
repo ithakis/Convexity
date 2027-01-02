@@ -22,8 +22,8 @@ from convexity import investments as inv
 from convexity import symbol_db as sdb
 from convexity.symbol_db import Hit
 
-TODAY = date.today().isoformat()
-IDX = pd.bdate_range(end=pd.Timestamp(TODAY), periods=260)
+IDX = pd.bdate_range(end=pd.Timestamp(date.today()), periods=260)
+TODAY = IDX[-1].date().isoformat()  # the last trading day: these tests failed on a Saturday
 
 
 def _walk(seed, n=len(IDX), start=100.0):

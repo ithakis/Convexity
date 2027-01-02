@@ -59,12 +59,14 @@ FIELDS: dict[str, tuple] = {
     "net_debt_ebitda": ("Net debt / EBITDA", "x", "netdebtebitda.lasttwelvemonths", 1, None, 1, "net debt/ebitda|net debt to ebitda"),
     "current_ratio": ("Current ratio", "x", "currentratio.lasttwelvemonths", 1, "currentRatio", 1, "current ratio|cr"),
     "quick_ratio": ("Quick ratio", "x", "quickratio.lasttwelvemonths", 1, "quickRatio", 1, "quick ratio"),
+    # Millions of the company's own reporting currency, on both sides: for its sign, not for comparing sizes.
+    "fcf": ("Free cash flow (m)", "m", "leveredfreecashflow.lasttwelvemonths", 1e6, "freeCashflow", 1e-6, "fcf|free cash flow|free cashflow"),
     "roe": ("ROE", "%", "returnonequity.lasttwelvemonths", 1, "returnOnEquity", 100, "roe|return on equity"),
     "roa": ("ROA", "%", "returnonassets.lasttwelvemonths", 1, "returnOnAssets", 100, "roa|return on assets"),
     "gross_margin": ("Gross margin", "%", "grossprofitmargin.lasttwelvemonths", 1, "grossMargins", 100, "gross margin|gross margins|gross profit margin"),
     "ebitda_margin": ("EBITDA margin", "%", "ebitdamargin.lasttwelvemonths", 1, "ebitdaMargins", 100, "ebitda margin"),
     "net_margin": ("Net margin", "%", "netincomemargin.lasttwelvemonths", 1, "profitMargins", 100, "net margin|profit margin|net profit margin"),
-    "revenue_growth": ("Revenue growth 1y", "%", "totalrevenues1yrgrowth.lasttwelvemonths", 1, None, 1, "revenue growth|sales growth"),
+    "revenue_growth": ("Revenue growth 1y", "%", "totalrevenues1yrgrowth.lasttwelvemonths", 1, None, 1, "revenue growth|sales growth|revenue grows|revenue growing|revenues growing|sales growing"),
     "eps_growth": ("EPS growth 1y", "%", "epsgrowth.lasttwelvemonths", 1, None, 1, "eps growth|earnings growth"),
     "dividend_yield": ("Dividend yield", "%", "forward_dividend_yield", 1, "dividendYield", 1, "dividend yield|yield"),
     "perf_52w": ("52-week change", "%", "fiftytwowkpercentchange", 1, "52WeekChange", 100, "52 week change|52-week change|1 year return"),
@@ -662,9 +664,17 @@ def _brief(q: dict) -> dict:
     }
 
 
-def parse(text: str) -> dict:
-    """Rules first; the LLM only when a phrase is left over, the query reads
-    as a theme, or "best" needs a metric — and only with a key."""
+# Words no company name has in the middle of it: the text is a sentence, and
+# matching it against every name would cost a second per pause in the typing.
+_SENTENCE = re.compile(
+    r"\w\s+(that|with|who|whose|which|where|if|should|could)\s+\w", re.IGNORECASE
+)
+
+
+def _plan(text: str) -> tuple[dict, list[str], bool]:
+    """What the rules make of the text, the words they could not use, and
+    whether it takes the AI: a phrase is left over, it reads as a theme, or
+    "best" needs a metric. Local only, so it can run while the user types."""
     q, left = parse_rules(text)
     # A pasted list ("AAPL, microsft, Novo"): one company per part, no AI.
     # Any length of name ("HSBC S&P 500 Dist UCITS ETF"); criteria with an
@@ -679,23 +689,30 @@ def parse(text: str) -> dict:
         and not _all_categories(parts)
         and _mostly_names(parts[:_LIST_MAX])
     ):
-        return _list_query(text, parts)
+        return _list_query(text, parts), [], False
     if left and not q["filters"]:
         # "deutsche bank", "bank of new york", "american express": category
         # words inside a company name. A near-exact name wins over the parse.
         top = sdb.lookup(q["text"], limit=1)
         if top and top[0].score >= _SURE:
-            return empty(q["text"])
+            return empty(q["text"]), [], False
     needs_ai = bool(left) or (q["rank"] or {}).get("by") == "default"
     if q["kind"] == "name":
         # Two words are enough to be a description: "cybersecurity companies"
         # best-matched The TJX Companies at 79.5 and was shown as a name. A
         # real name or a typo of one scores 85+ ("tjx companies" 100, "novo
         # nordsk" 89.7, "microsft" 88.1); single words stay name lookups.
-        top = sdb.lookup(q["text"], limit=1)
+        sentence = _SENTENCE.search(q["text"])
+        top = [] if sentence else sdb.lookup(q["text"], limit=1)
         needs_ai = len(q["text"].split()) >= 2 and (not top or top[0].score < _SURE)
-        if not needs_ai:
-            return q
+    return q, left, needs_ai
+
+
+def parse(text: str) -> dict:
+    """Rules first; the LLM only when `_plan` says so, and only with a key."""
+    q, left, needs_ai = _plan(text)
+    if q["kind"] == "name" and not needs_ai:
+        return q
     if needs_ai and ai_available():
         ai = parse_llm(q["text"], q)
         if ai is not None:
@@ -718,9 +735,10 @@ _LOCK = threading.Lock()
 _TTL_S = 600.0
 
 
-def run(q: dict, offset: int = 0, limit: int = _TOP_N) -> dict:
+def run(q: dict, offset: int = 0, limit: int = _TOP_N, figures: bool = True) -> dict:
     """Execute a validated query: the next `limit` results (5 inline, pages of
-    25 in the full-screen table) + warnings."""
+    25 in the full-screen table) + warnings. `figures=False` leaves out the
+    card figures, which take Yahoo seconds; `fill` fetches them after."""
     t0 = time.time()
     if q["kind"] == "list":
         return _run_list(q, t0)
@@ -792,14 +810,15 @@ def run(q: dict, offset: int = 0, limit: int = _TOP_N) -> dict:
             _CACHE[key] = (time.time(), base)
     page = base[offset : offset + max(1, min(limit, 50))]
     t1 = time.time()
-    _fill_values(page, q)
+    if figures:
+        _fill_values(page, q)
     if not base:
         warnings.append("No matches." if sdb.status()["installed"] else
                         "The symbol list is still downloading; try again in a minute.")  # fmt: skip
     print(f"[search] {q['text']!r} engine={q['engine']} kind={q['kind']} query={json.dumps(_brief(q))}"
           f" results={len(base)} {time.time() - t0:.1f}s (values {time.time() - t1:.1f}s)", flush=True)  # fmt: skip
     return {"query": q, "chips": _chips(q), "results": page, "total": len(base),
-            "offset": offset, "warnings": warnings, "notes": q["notes"], "fields": _LABELS}  # fmt: skip
+            "offset": offset, "warnings": warnings, "notes": q["notes"], "fields": _LABELS, "ai": ai_available()}  # fmt: skip
 
 
 _LABELS = {k: v[:2] for k, v in FIELDS.items()}  # the page formats values with these
@@ -1219,7 +1238,13 @@ def _screen(q: dict) -> list[dict]:
         parts.append(Q("gte", [sort, 0]))
     quotes: list[dict] = []
     for page in range(2 if rank["field"] == "mcap" else 4 if _size_floor(q) else 1):
-        args = (Q("and", parts), page * 250, sort, rank["dir"] == "asc")
+        # yfinance refuses an "and" of one: a request for a region alone
+        args = (
+            Q("and", parts) if len(parts) > 1 else parts[0],
+            page * 250,
+            sort,
+            rank["dir"] == "asc",
+        )
         try:
             r = _yahoo_screen(*args)
         except Exception as e:  # our session refused: yfinance's shared one
@@ -1339,7 +1364,7 @@ def _info(ticker: str) -> dict:
 
         info = yf.Ticker(ticker).info or {}
     except Exception:
-        info = {}
+        return {}  # not kept: the next look asks again
     with _LOCK:
         _evict(_INFO, 500)
         _INFO[ticker] = (time.time(), info)
@@ -1406,7 +1431,35 @@ def _region_label(codes: list[str]) -> str:
     return ", ".join([c.upper() for c in sorted(rest)] + names)
 
 
-def search(text: str = "", query: dict | None = None, offset: int = 0, limit: int = _TOP_N) -> dict:
+def search(
+    text: str = "",
+    query: dict | None = None,
+    offset: int = 0,
+    limit: int = _TOP_N,
+    figures: bool = True,
+) -> dict:
     """The /api/search entry: free text (parsed) or an edited query (not)."""
     q = validate(query) if query is not None else parse(text)
-    return run(q, max(0, int(offset)), int(limit))
+    return run(q, max(0, int(offset)), int(limit), figures)
+
+
+def suggest(text: str) -> dict:
+    """What the box shows while the user types: how Enter would search
+    (`mode`: name, list, screen, or ask for the AI) and, for a name, its best
+    matches in the shape of `run`. Nothing here leaves the computer."""
+    q, _left, needs_ai = _plan(text)
+    mode = "ask" if needs_ai and ai_available() else q["kind"]
+    if mode != "name":
+        return {"mode": mode, "results": []}
+    hits = sdb.lookup(q["text"], limit=_TOP_N)
+    typed = q["text"].strip().upper()
+    cards = [_card(h, keep=h.ticker == typed) for h in hits if h.score >= hits[0].score - 15]
+    return {"mode": "name", "query": q, "chips": [], "results": cards, "total": len(cards), "offset": 0,
+            "warnings": [], "notes": [], "fields": _LABELS, "ai": ai_available()}  # fmt: skip
+
+
+def fill(query: dict, tickers: list) -> dict:
+    """The figures `run(figures=False)` left out, by ticker."""
+    cards = [{"ticker": t, "values": {}} for t in tickers[:50] if isinstance(t, str) and sdb.get(t)]
+    _fill_values(cards, validate(query))
+    return {"values": {c["ticker"]: c["values"] for c in cards}}
