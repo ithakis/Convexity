@@ -227,9 +227,7 @@ function showEnvBanner() {
     relaunch.</span>
     <button class="env-banner-link" id="env-banner-open">Details</button>
     <button class="env-banner-x" id="env-banner-x" aria-label="Dismiss">&times;</button>`;
-  const topbar = document.getElementById("topbar");
-  if (topbar && topbar.parentNode) topbar.parentNode.insertBefore(bar, topbar.nextSibling);
-  else document.body.insertBefore(bar, document.body.firstChild);
+  document.getElementById("topbar").before(bar);  // above it: the open tab must touch its page
   document.getElementById("env-banner-x").onclick = () => bar.remove();
   document.getElementById("env-banner-open").onclick = () => {
     bar.remove();
@@ -261,9 +259,7 @@ function syncLlmBanner(health) {
     <button class="env-banner-link" id="llm-banner-open">Details</button>
     <button class="env-banner-x" id="llm-banner-x" aria-label="Dismiss">&times;</button>`;
   bar.querySelector(".llm-banner-reason").textContent = health.llm_error || "unknown reason";
-  const topbar = document.getElementById("topbar");
-  if (topbar && topbar.parentNode) topbar.parentNode.insertBefore(bar, topbar.nextSibling);
-  else document.body.insertBefore(bar, document.body.firstChild);
+  document.getElementById("topbar").before(bar);  // above it: the open tab must touch its page
   document.getElementById("llm-banner-x").onclick = () => bar.remove();
   document.getElementById("llm-banner-open").onclick = () => {
     bar.remove();
@@ -295,9 +291,7 @@ function syncKeysBanner(health) {
     NVIDIA NIM for the News read. Everything else works without them.</span>
     <button class="env-banner-link" id="keys-banner-open">Add keys</button>
     <button class="env-banner-x" id="keys-banner-x" aria-label="Dismiss">&times;</button>`;
-  const topbar = document.getElementById("topbar");
-  if (topbar && topbar.parentNode) topbar.parentNode.insertBefore(bar, topbar.nextSibling);
-  else document.body.insertBefore(bar, document.body.firstChild);
+  document.getElementById("topbar").before(bar);  // above it: the open tab must touch its page
   document.getElementById("keys-banner-x").onclick = () => {
     try { localStorage.setItem(KEYS_BANNER_DISMISSED, "1"); } catch (e) {}
     bar.remove();

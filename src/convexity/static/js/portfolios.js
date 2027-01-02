@@ -785,13 +785,13 @@ function renderTabs() {
   for (const name of tabNames) {
     const tab = document.createElement("div");
     const wi = !!wiBlock(name);
-    tab.className = "pf-tab" + (STATE.activeView === name ? " active" : "") + (name === AD_HOC_KEY ? " pf-tab-newadhoc" : "") + (wi ? " pf-tab-wi" : "");
+    tab.className = "pf-tab" + (STATE.activeView === name ? " active" : "") + (wi ? " pf-tab-wi" : "");
     tab.setAttribute("role", "tab");
     tab.setAttribute("data-name", name);
 
     const view = VIEWS[name];
     const staleDot = view && view.stale ? `<span class="pf-tab-stale" title="Constituents changed — refresh to update"></span>` : "";
-    const closeBtn = `<span class="pf-tab-close" title="Delete">✕</span>`;
+    const closeBtn = `<span class="pf-tab-close" title="Delete"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span>`;
     // The full name in a (slow) native title for a cut-off label; the rename
     // hint only on the open tab, not popping up on every tab you pass over.
     const tip = STATE.activeView === name ? ' data-tip="Double-click or right-click to rename"' : "";
@@ -818,7 +818,7 @@ function renderTabs() {
   // "+ New" tab — always present.
   const add = document.createElement("button");
   add.className = "pf-tab-add";
-  add.textContent = "＋ New portfolio";
+  add.innerHTML = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New portfolio`;
   add.addEventListener("click", () => createNewTab());
   wrap.appendChild(add);
   // "New My Investments": a what-if copy of the book showing, made at once.
